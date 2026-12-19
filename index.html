@@ -295,6 +295,7 @@ svg .bar{transform-box:fill-box;transform-origin:50% 100%;animation:grow .7s var
   </div>
   <div class="card"><h2>Promemoria mensile</h2><p class="muted">Scarica un promemoria per il calendario (Outlook, Google Calendar, telefono): ogni 1° del mese alle 9:00 ti ricorda di aggiornare il programma.</p><button class="g" id="ics">Scarica promemoria calendario</button></div>
   <div class="card"><h2>Dati e backup</h2>
+    <p style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><b>Conta i movimenti dal</b> <input type="date" id="inizio" style="max-width:170px"> <span class="muted">quelli precedenti vengono ignorati, anche nei PDF che carichi</span></p>
     <p class="muted">Con la sincronizzazione automatica i dati sono già al sicuro nel tuo repository privato. Il backup serve solo come copia in più.</p>
     <button class="g" id="bk">Scarica backup</button> <label class="g" style="display:inline-block;cursor:pointer">Ripristina backup<input type="file" id="rs" accept=".json" hidden></label>
     <button class="g" id="csv">Esporta movimenti (Excel/CSV)</button> <button class="g" id="reset">Ricomincia da zero</button> <button class="g" id="svuota">Svuota tutto prima di oggi</button> <button class="g" id="wipe">Cancella tutti i movimenti</button>
@@ -532,8 +533,12 @@ const DEFAULT_DATA={"cfg":{"nome":"","carte":{},"piano":{"stipendio":2150,"perso
 const CATS0=[["Ristoranti, bar e delivery",250],["Spesa alimentare",100],["Bollette (luce, gas, acqua)",60],["Telefono e Internet",40],["Abbonamenti e servizi digitali",60],["Abbigliamento e accessori",120],["Shopping online (Amazon, eBay…)",100],["Elettronica e tecnologia",80],["Salute e farmacia",50],["Cura della persona",35],["Treni, bus e trasporti",50],["Auto, carburante e parcheggi",30],["Svago, sport ed eventi",60],["Viaggi e vacanze",50],["Regali",30],["Soldi dati / quote con amici",80],["Pagamenti a rate (Klarna, PayPal…)",0],["Altro",80],[TR,null],[AN,null]];
 const KEY="spese_riccardo_v2";
 let S=load();
+const INIZIO=()=>S.cfg.inizio||'2026-12-19';
+function cutOld(){const d=INIZIO(),n=S.mov.length;S.mov=S.mov.filter(m=>m.data>=d);return n-S.mov.length;}
+cutOld();
+document.addEventListener('DOMContentLoaded',()=>{const el=document.getElementById('inizio');if(!el)return;el.value=INIZIO();el.addEventListener('change',()=>{if(!el.value)return;S.cfg.inizio=el.value;const n=cutOld();save();render();msg(n?`Tolti ${n} movimenti precedenti al ${el.value.split('-').reverse().join('/')}.`:'Data salvata.');});});
 function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.mov)return s;}catch(e){}return JSON.parse(JSON.stringify(DEFAULT_DATA));}
-function save(){S.modificato=new Date().toISOString();localStorage.setItem(KEY,JSON.stringify(S));if(typeof ghSchedule==='function')ghSchedule();if(typeof syncPill==='function')syncPill();}
+function save(){cutOld();S.modificato=new Date().toISOString();localStorage.setItem(KEY,JSON.stringify(S));if(typeof ghSchedule==='function')ghSchedule();if(typeof syncPill==='function')syncPill();}
 // ---------- sincronizzazione con repository privato GitHub
 const GHK='spese_gh_v1';let GH=null;try{GH=JSON.parse(localStorage.getItem(GHK)||'null');}catch(e){}
 let ghSha=null,ghTimer=null,ghBusy=false,ghAgain=false,ghLast=null,ghErr=null;
@@ -552,7 +557,7 @@ async function ghPush(sha){const body={message:'Aggiornamento dati '+new Date().
   const j=await r.json();ghSha=j.content.sha;return true;}
 async function ghSync(){if(!GH)return;if(ghBusy){ghAgain=true;return;}ghBusy=true;syncPill();let changed=false;
   try{for(let i=0;i<4;i++){const rem=await ghPull();
-      if(rem&&rem.sha!==ghSha){const before=JSON.stringify(S);S=mergeState(S,rem.data);if(!S.cfg.cats)S.cfg.cats=CATS0;localStorage.setItem(KEY,JSON.stringify(S));if(JSON.stringify(S)!==before)changed=true;}
+      if(rem&&rem.sha!==ghSha){const before=JSON.stringify(S);S=mergeState(S,rem.data);if(!S.cfg.cats)S.cfg.cats=CATS0;cutOld();localStorage.setItem(KEY,JSON.stringify(S));if(JSON.stringify(S)!==before)changed=true;}
       if(rem)ghSha=rem.sha;
       if(rem&&JSON.stringify(S)===rem.txt)break;
       if(await ghPush(rem?rem.sha:null))break;}
@@ -607,8 +612,8 @@ async function handleFiles(files){const out=[],bad=[],note=t=>out.push(t),n0=[S.
       const L=await readPdf(new Uint8Array(await f.arrayBuffer())); const k=detect(L);
       if(k==='busta'){const b=parseBusta(L);S.eliminati=(S.eliminati||[]).filter(x=>x!=='busta|'+b.anno+'-'+b.mese);S.buste=S.buste.filter(x=>!(x.anno===b.anno&&x.mese===b.mese));S.buste.push(b);note(`${f.name}: busta paga di ${MESI[b.mese-1]} ${b.anno} caricata (netto ${fmt(b.netto)}).`);}
       else if(k==='revolut'||k==='isy'){const tx=k==='revolut'?parseRevolut(L):parseIsy(L);const ids=new Set(S.mov.map(m=>m.id));let n=0;
-        for(const t of tx){if(ids.has(t.id))continue;S.mov.push(t);n++;}
-        note(`${f.name}: ${tx.length} movimenti letti, ${n} nuovi${tx.length-n?`, ${tx.length-n} già presenti`:''}.`);}
+        let old=0;for(const t of tx){if(t.data<INIZIO()){old++;continue;}if(ids.has(t.id))continue;S.mov.push(t);n++;}
+        note(`${f.name}: ${tx.length} movimenti letti, ${n} nuovi${tx.length-n-old?`, ${tx.length-n-old} già presenti`:''}${old?`, ${old} prima del ${INIZIO().split('-').reverse().join('/')} ignorati`:''}.`);}
       else if(k==='tr'){const ops=parseTR(L);S.etf=S.etf||[];const ids=new Set(S.etf.map(e=>e.id));let n=0;
         for(const o of ops){if(ids.has(o.id))continue;S.etf.push(o);n++;}
         note(n?`${f.name}: acquisto ETF del ${ops[0].data.split('-').reverse().join('/')} caricato (${ops.map(o=>o.quote.toLocaleString('it-IT',{maximumFractionDigits:6})+' quote a '+fmt(o.prezzo)).join(', ')}).`:`${f.name}: acquisto già caricato.`);}
