@@ -211,7 +211,7 @@ dialog h2{margin:0;font-size:20px;font-weight:620;letter-spacing:-.03em}
 
 <section id="v-pat" class="hide">
   <div class="tiles" id="ptiles"></div>
-  <div class="card"><h2>Patrimonio a fine mese</h2><div class="legend"><span><i style="background:var(--s1)"></i>Conti (isybank, Salvadanaio, Revolut)</span><span><i style="background:var(--s3)"></i>Investimenti (versato)</span></div><svg id="pchart" width="100%" height="240"></svg><p class="muted" id="pnote"></p></div>
+  <div class="card"><h2>Patrimonio a fine mese</h2><div class="legend"><span><i style="background:var(--s1)"></i>Conti (isybank, Salvadanaio, Revolut)</span><span><i style="background:var(--s3)"></i>Investimenti (ETF e altri)</span></div><svg id="pchart" width="100%" height="240"></svg><p class="muted" id="pnote"></p></div>
   <div class="grid2">
     <div class="card set"><h2>Investimenti ETF (Trade Republic)</h2>
       <table id="tinv"></table>
@@ -220,6 +220,11 @@ dialog h2{margin:0;font-size:20px;font-weight:620;letter-spacing:-.03em}
       <p class="muted">Il valore esatto che scrivi vale fino al prossimo PDF di acquisto più recente.</p>
     </div>
     <div class="card"><h2>Versamenti per mese</h2><table id="tinvm"></table><h2 style="margin-top:16px">Acquisti letti dai PDF</h2><table id="tinve"></table></div>
+  </div>
+  <div class="card set"><h2>Altri investimenti</h2>
+    <p class="muted" style="margin-top:-6px">Soldi investiti altrove che non usi per le spese (per esempio Moneyfarm). Scrivi il valore attuale e aggiornalo quando vuoi: entra nel patrimonio totale.</p>
+    <table id="taltri"></table>
+    <button class="g" id="addaltro">+ Aggiungi investimento</button>
   </div>
 </section>
 
@@ -259,7 +264,7 @@ dialog h2{margin:0;font-size:20px;font-weight:620;letter-spacing:-.03em}
   <div class="card"><h2>Dati e backup</h2>
     <p class="muted">Con la sincronizzazione automatica i dati sono già al sicuro nel tuo repository privato. Il backup serve solo come copia in più.</p>
     <button class="g" id="bk">Scarica backup</button> <label class="g" style="display:inline-block;cursor:pointer">Ripristina backup<input type="file" id="rs" accept=".json" hidden></label>
-    <button class="g" id="csv">Esporta movimenti (Excel/CSV)</button> <button class="g" id="svuota">Svuota tutto prima di oggi</button> <button class="g" id="wipe">Cancella tutti i movimenti</button>
+    <button class="g" id="csv">Esporta movimenti (Excel/CSV)</button> <button class="g" id="reset">Ricomincia da zero</button> <button class="g" id="svuota">Svuota tutto prima di oggi</button> <button class="g" id="wipe">Cancella tutti i movimenti</button>
   </div>
 </section>
 </div>
@@ -734,6 +739,15 @@ function invStats(){const inv=S.mov.filter(m=>cls(m).tipo==='Investimento');cons
   if(man!=null&&(!last||(c.dataValore||'')>=last.data)){valore=man;dataValore=c.dataValore;fonte='manuale';}
   else if(last&&quote>0){valore=Math.round(quote*last.prezzo*100)/100;dataValore=last.data;fonte='auto';}
   return {inv,versato:versatoE!=null?Math.max(versatoE,versato):versato,valore,dataValore,fonte,quote,last,E};}
+function altriInv(){return (S.cfg.altriInv||[]).filter(a=>a&&a.valore!=null&&a.valore!=='');}
+function altriTot(){return sum(altriInv().map(a=>+a.valore));}
+// valore degli ETF a fine mese: quote possedute × prezzo dell'ultimo acquisto fino a quella data; per l'ultimo mese il valore attuale
+function valoreInvAl(me,ultimo){const c=S.cfg.inv||{},I=invStats();
+  if(ultimo&&I.valore!=null)return I.valore;
+  const E=I.E.filter(e=>e.data<=me),q=(+c.quotePrima||0)+sum(E.map(e=>e.quote)),last=E[E.length-1];
+  if(last&&q>0)return Math.round(q*last.prezzo*100)/100;
+  if(c.valore!=null&&c.valore!==''&&(c.dataValore||'')<=me)return +c.valore;
+  return (+c.prima||0)+sum(S.mov.filter(m=>m.data<=me&&cls(m).tipo==='Investimento').map(m=>-m.importo));}
 function patrimonioMese(){ // saldi a fine mese da saldi di partenza
   const sc=S.cfg.saldi||{},keys=CONTI.map(c=>c[0]).filter(k=>sc[k]&&sc[k].data&&sc[k].importo!=null&&sc[k].importo!=='');if(!keys.length)return [];
   const start=keys.map(k=>sc[k].data).sort()[0],ld=lastData()||start,end=ld>start?ld:start;const out=[];
@@ -741,25 +755,27 @@ function patrimonioMese(){ // saldi a fine mese da saldi di partenza
   while(true){const ym=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');if(ym>end.slice(0,7))break;
     const me=ym+'-31';let conti=0;
     for(const k of keys){const s0=sc[k];let v=+s0.importo;for(const m of S.mov){if(m.data<=s0.data||m.data>me)continue;if(k==='salvadanaio'){if(m.conto==='isybank'&&m.desc==='Salvadanaio')v-=m.importo;}else if(m.conto===k)v+=m.importo;}conti+=v;}
-    const c=S.cfg.inv||{};const invv=(+c.prima||0)+sum(S.mov.filter(m=>m.data<=me&&cls(m).tipo==='Investimento').map(m=>-m.importo));
-    out.push({ym,conti,inv:invv});d=new Date(d.getFullYear(),d.getMonth()+1,1);}
+    out.push({ym,conti,inv:valoreInvAl(me,ym===end.slice(0,7))+altriTot()});d=new Date(d.getFullYear(),d.getMonth()+1,1);}
   return out;}
 function renderPat(){
   const I=invStats(),R=saldiCalcolati().filter(r=>r.calc!=null),conti=sum(R.map(r=>r.calc)),valInv=I.valore??I.versato,gain=I.valore!=null?I.valore-I.versato:null;
   const tile=(l,v,s)=>`<div class="tile"><div class="l">${l}</div><div class="v">${fmt0(v)}</div><div class="s">${s}</div></div>`;
-  document.getElementById('ptiles').innerHTML=tile('Patrimonio totale',conti+valInv,R.length?'conti + investimenti':'imposta i saldi di partenza in Impostazioni')+
+  const AT=altriTot(),AL=altriInv();
+  document.getElementById('ptiles').innerHTML=tile('Patrimonio totale',conti+valInv+AT,R.length?'conti + investimenti':'imposta i saldi di partenza in Impostazioni')+
     tile('Sui conti',conti,R.map(r=>`${r.l.replace('Conto ','')}: ${fmt0(r.calc)}`).join(' · ')||'—')+
-    tile('Investimenti',valInv,I.valore!=null?(I.fonte==='auto'?`${I.quote.toLocaleString('it-IT',{maximumFractionDigits:4})} quote al prezzo del ${I.dataValore.split('-').reverse().join('/')}`:`valore inserito${I.dataValore?' il '+I.dataValore.split('-').reverse().join('/'):''}`):'carica un PDF di acquisto Trade Republic')+
+    (AL.length?tile('Altri investimenti',AT,AL.map(a=>`${esc(a.nome||'Senza nome')}: ${fmt0(+a.valore)}`).join(' · ')):'')+
+    tile('ETF Trade Republic',valInv,I.valore!=null?(I.fonte==='auto'?`${I.quote.toLocaleString('it-IT',{maximumFractionDigits:4})} quote al prezzo del ${I.dataValore.split('-').reverse().join('/')}`:`valore inserito${I.dataValore?' il '+I.dataValore.split('-').reverse().join('/'):''}`):'carica un PDF di acquisto Trade Republic')+
     `<div class="tile"><div class="l">Guadagno sugli ETF</div><div class="v ${gain==null?'':gain<0?'neg':'pos'}" style="background:none">${gain==null?'—':(gain>=0?'+':'')+fmt0(gain)}</div><div class="s">${gain==null?'carica un PDF di acquisto Trade Republic':`${I.versato?((gain/I.versato*100).toFixed(1)+'%'):''} su ${fmt0(I.versato)} versati`}</div></div>`;
   document.getElementById('tinv').innerHTML=`<tr><td>Totale versato</td><td class="hl">${fmt(I.versato)}</td></tr><tr><td>Quote possedute</td><td>${I.quote?I.quote.toLocaleString('it-IT',{maximumFractionDigits:6}):'—'}</td></tr><tr><td>Ultimo prezzo</td><td>${I.last?fmt(I.last.prezzo)+' ('+I.last.data.split('-').reverse().join('/')+')':'—'}</td></tr><tr><td>Valore attuale${I.fonte==='manuale'?' (inserito)':I.fonte==='auto'?' (calcolato)':''}</td><td>${I.valore!=null?fmt(I.valore):'—'}</td></tr><tr class="tot"><td>Guadagno / perdita</td><td class="${gain==null?'':gain<0?'neg':'pos'}">${gain==null?'—':fmt(gain)}</td></tr>`;
   const c=S.cfg.inv||{};document.getElementById('invval').value=c.valore??'';document.getElementById('invprima').value=c.prima??'';document.getElementById('invquote').value=c.quotePrima??'';
+  document.getElementById('taltri').innerHTML='<tr><th>Nome</th><th>Valore attuale (€)</th><th>Aggiornato il</th><th></th></tr>'+(S.cfg.altriInv||[]).map((a,i)=>`<tr><td><input data-alt="${i}" data-f="nome" value="${esc(a.nome||'')}" placeholder="es. Moneyfarm"></td><td><input data-alt="${i}" data-f="valore" type="number" step="0.01" value="${a.valore??''}"></td><td>${a.data?a.data.split('-').reverse().join('/'):'—'}</td><td><button class="g" data-altdel="${i}">✕</button></td></tr>`).join('')+((S.cfg.altriInv||[]).length?'':'<tr><td colspan="4" class="muted">Nessuno. Aggiungi per esempio Moneyfarm.</td></tr>');
   document.getElementById('tinve').innerHTML=I.E.length?'<tr><th>Data</th><th>ETF</th><th>Quote</th><th>Prezzo</th><th>Importo</th></tr>'+I.E.slice().reverse().map(e=>`<tr><td>${e.data.split('-').reverse().join('/')}</td><td>${esc(e.nome)}</td><td>${e.quote.toLocaleString('it-IT',{maximumFractionDigits:6})}</td><td>${fmt(e.prezzo)}</td><td>${fmt(e.importo)}</td></tr>`).join(''):'<tr><td class="muted">Nessun PDF di acquisto caricato.</td></tr>';
   const bm={};I.inv.forEach(m=>{const k=m.data.slice(0,7);bm[k]=(bm[k]||0)-m.importo;});
   const ks=Object.keys(bm).sort().reverse();
   document.getElementById('tinvm').innerHTML=ks.length?'<tr><th>Mese</th><th>Versato</th></tr>'+ks.map(k=>`<tr><td>${MESI[+k.slice(5)-1]} ${k.slice(0,4)}</td><td>${fmt(bm[k])}</td></tr>`).join(''):'<tr><td class="muted">Nessun versamento trovato.</td></tr>';
   // grafico
   const P=patrimonioMese().slice(-12),svg=document.getElementById('pchart');
-  document.getElementById('pnote').textContent=P.length?'Conti calcolati dai saldi di partenza più i movimenti caricati; investimenti al valore versato (il valore di mercato non è noto mese per mese).':'Per vedere il grafico imposta i saldi di partenza in Impostazioni.';
+  document.getElementById('pnote').textContent=P.length?'Conti calcolati dai saldi di partenza più i movimenti caricati. Investimenti: quote possedute al prezzo dell\'ultimo acquisto di quel mese (per il mese in corso, il valore attuale).':'Per vedere il grafico imposta i saldi di partenza in Impostazioni.';
   if(!P.length){svg.innerHTML='';return;}
   const W=svg.clientWidth||900,H=240,pl=64,pb=24,pt=10,iw=W-pl-10,ih=H-pb-pt,n=P.length;
   const mx=Math.max(100,...P.map(p=>p.conti+p.inv)),step=Math.pow(10,Math.floor(Math.log10(mx))),top=Math.ceil(mx/step)*step,sy=v=>pt+ih-(Math.max(0,v)/top)*ih,bw=Math.min(36,iw/n-12);let g='';
@@ -770,7 +786,7 @@ function renderPat(){
     g+=`<rect x="${cx-iw/n/2}" y="${pt}" width="${iw/n}" height="${ih}" fill="transparent" data-p="${i}"/><text x="${cx}" y="${H-6}" text-anchor="middle" font-size="11" fill="var(--ink2)">${MESI[+p.ym.slice(5)-1].slice(0,3)}</text>`;});
   svg.innerHTML=g;const tip=document.getElementById('tip');
   svg.querySelectorAll('rect[data-p]').forEach(r=>{r.onmousemove=e=>{const p=P[+r.dataset.p];tip.style.display='block';tip.style.left=e.clientX+12+'px';tip.style.top=e.clientY+12+'px';
-    tip.innerHTML=`<b>${MESI[+p.ym.slice(5)-1]} ${p.ym.slice(0,4)}</b><br>Conti: ${fmt(p.conti)}<br>Investimenti (versato): ${fmt(p.inv)}<br><b>Totale: ${fmt(p.conti+p.inv)}</b>`;};r.onmouseleave=()=>tip.style.display='none';});
+    tip.innerHTML=`<b>${MESI[+p.ym.slice(5)-1]} ${p.ym.slice(0,4)}</b><br>Conti: ${fmt(p.conti)}<br>Investimenti: ${fmt(p.inv)}<br><b>Totale: ${fmt(p.conti+p.inv)}</b>`;};r.onmouseleave=()=>tip.style.display='none';});
 }
 
 const ICO={mese:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>',
@@ -922,6 +938,16 @@ function svuotaPrima(d){S.eliminati=S.eliminati||[];const del=new Set(S.eliminat
 document.getElementById('svuota').onclick=()=>{const t=new Date(),d=t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');
   if(!confirm('Togliere tutti i movimenti, le buste paga e gli acquisti ETF precedenti a oggi? Le impostazioni restano, e le quote ETF restano nel patrimonio. Vale anche sugli altri dispositivi sincronizzati.'))return;
   const r=svuotaPrima(d);S.cfg.saldi=S.cfg.saldi||{};save();render();msg(`Fatto: tolti ${r.m} movimenti, ${r.b} buste paga e ${r.e} acquisti ETF. Ora in Impostazioni → Saldi di partenza metti la data di oggi e i saldi attuali.`);};
+// ricomincia: toglie tutti i movimenti e gli acquisti ETF, tiene solo la busta paga del mese in corso, i saldi di partenza e le impostazioni
+document.getElementById('reset').onclick=()=>{const t=new Date(),y=t.getFullYear(),mo=t.getMonth()+1;
+  if(!confirm(`Ricominciare da zero? Restano solo la busta paga di ${MESI[mo-1]} ${y}, i saldi di partenza e le impostazioni. Tutto il resto viene tolto, anche sugli altri dispositivi sincronizzati.`))return;
+  S.eliminati=S.eliminati||[];const del=new Set(S.eliminati);
+  S.mov.forEach(m=>del.add(m.id));(S.etf||[]).forEach(e=>del.add(e.id));
+  const vB=S.buste.filter(b=>!(b.anno===y&&b.mese===mo));vB.forEach(b=>del.add('busta|'+b.anno+'-'+b.mese));
+  const n=[S.mov.length,vB.length,(S.etf||[]).length];
+  S.mov=[];S.etf=[];S.buste=S.buste.filter(b=>b.anno===y&&b.mese===mo);S.eliminati=[...del];S.reali={};
+  S.cfg.inv={};save();render();go('mese');
+  msg(`Fatto: tolti ${n[0]} movimenti, ${n[1]} buste paga e ${n[2]} acquisti ETF. Restano la busta di ${MESI[mo-1]} e i saldi di partenza.`);};
 document.getElementById('wipe').onclick=()=>{if(confirm('Cancellare tutti i movimenti e le buste paga? Le impostazioni restano. Fai prima un backup.')){svuotaPrima('9999-12-31');save();render();}};
 document.getElementById('anno').onchange=()=>render();
 
@@ -929,6 +955,10 @@ window.addEventListener('resize',()=>{chart(compute(S.anno).M);renderMese();});
 if(!S.cfg.cats)S.cfg.cats=CATS0;
 document.getElementById('iban').value=S.cfg.ibanInvest||'';document.getElementById('iban').onchange=e=>{S.cfg.ibanInvest=e.target.value.trim();save();render();};
 document.getElementById('invval').onchange=e=>{S.cfg.inv=S.cfg.inv||{};S.cfg.inv.valore=e.target.value===''?null:+e.target.value;S.cfg.inv.dataValore=new Date().toISOString().slice(0,10);save();renderPat();};
+document.getElementById('addaltro').onclick=()=>{S.cfg.altriInv=S.cfg.altriInv||[];S.cfg.altriInv.push({id:'alt|'+Date.now(),nome:'Moneyfarm',valore:null,data:null});save();renderPat();};
+document.getElementById('taltri').addEventListener('change',e=>{const t=e.target;if(t.dataset.alt===undefined)return;const a=S.cfg.altriInv[+t.dataset.alt];if(!a)return;
+  if(t.dataset.f==='nome')a.nome=t.value.trim();else{a.valore=t.value===''?null:+t.value;const n=new Date();a.data=n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0')+'-'+String(n.getDate()).padStart(2,'0');}save();setTimeout(renderPat,0);});
+document.getElementById('taltri').addEventListener('click',e=>{const t=e.target.closest('[data-altdel]');if(!t)return;S.cfg.altriInv.splice(+t.dataset.altdel,1);save();renderPat();});
 document.getElementById('invquote').onchange=e=>{S.cfg.inv=S.cfg.inv||{};S.cfg.inv.quotePrima=e.target.value===''?null:+e.target.value;save();renderPat();};
 document.getElementById('invprima').onchange=e=>{S.cfg.inv=S.cfg.inv||{};S.cfg.inv.prima=e.target.value===''?null:+e.target.value;save();renderPat();};
 document.getElementById('ics').onclick=()=>dl('Promemoria_spese.ics',icsText(),'text/calendar');
