@@ -279,6 +279,10 @@ svg .bar{transform-box:fill-box;transform-origin:50% 100%;animation:grow .7s var
 <section id="v-imp" class="hide">
   <div class="card"><h2>Aspetto</h2><div class="seg" id="tema"><button data-t="auto">Automatico</button><button data-t="light">Chiaro</button><button data-t="dark">Scuro</button></div><p class="muted" style="margin:10px 0 0">"Automatico" segue l'impostazione del telefono o del PC.</p></div>
   <div class="grid2">
+    <div class="card set"><h2>Casa e conto cointestato</h2><p class="muted" style="margin-top:-6px">Per quando andrai a convivere. Le quote che versi sul conto cointestato contano come <b>tua spesa</b> (categoria "Casa"). Le spese fatte con la carta cointestata si vedono a parte e non si contano due volte.</p>
+      <table><tr><td>Quota fissa mensile (€)</td><td><input type="number" step="0.01" id="casaq" placeholder="es. 500"></td></tr>
+      <tr><td>Come riconoscere il versamento</td><td><input id="casak" placeholder="IBAN o nome del conto cointestato"></td></tr></table>
+      <p class="muted">Quando avrai la carta cointestata, aggiungila qui sotto in "Carte Revolut" con scopo <b>Casa</b>.</p></div>
     <div class="card set"><h2>Carte Revolut</h2><table id="scarte"></table><button class="g" id="addcard">+ Aggiungi carta</button>
       <h2 style="margin-top:18px">Investimenti</h2><p class="muted">IBAN Trade Republic: i bonifici verso questo IBAN (o con causale "PAC") contano come investimento, non come spesa.</p><input id="iban" style="width:100%" placeholder="IBAN Trade Republic">
       <h2 style="margin-top:18px">Saldi di partenza</h2><p class="muted">Scrivi una volta sola quanto avevi su ogni conto a una certa data, prendendolo dall'app della banca. Da lì il programma calcola quanto dovresti avere oggi.</p><table id="ssaldi"></table></div>
@@ -353,7 +357,7 @@ svg .bar{transform-box:fill-box;transform-origin:50% 100%;animation:grow .7s var
 <script>// ===== Parser condiviso (browser + test in node) =====
 const MESI=["Gennaio","Febbraio","Marzo","Aprile","Maggio","Giugno","Luglio","Agosto","Settembre","Ottobre","Novembre","Dicembre"];
 const MON3={gen:1,feb:2,mar:3,apr:4,mag:5,giu:6,lug:7,ago:8,set:9,ott:10,nov:11,dic:12};
-const TR="Trasferte di lavoro (rimborsate in busta)", AN="Anticipi per altri (rimborsati)";
+const TR="Trasferte di lavoro (rimborsate in busta)", AN="Anticipi per altri (rimborsati)", CASA="Casa (quota conto cointestato)";
 const num=s=>parseFloat(String(s).replace(/[€\s]/g,'').replace(/\./g,'').replace(',','.'));
 const NUMRX=/-?\d{1,3}(?:\.\d{3})*,\d{2}/g;
 
@@ -510,9 +514,12 @@ function classify(t,cfg){
              : /Ricarica Revolut|Salvadanaio|Bonifico ricevuto da un tuo conto/.test(d);
   if(t.conto==='isybank'&&d==='Stipendio') return {tipo:'Stipendio',categoria:''};
   if(t.importo<0&&((cfg.ibanInvest&&t.contro.replace(/\s/g,'').includes(cfg.ibanInvest.replace(/\s/g,'')))||/\bPAC\b|Trade Republic/i.test(t.rif+' '+d+' '+t.contro))) return {tipo:'Investimento',categoria:''};
+  const ck=cfg.casa&&cfg.casa.chiave&&cfg.casa.chiave.trim();
+  if(ck&&!(t.carta&&cfg.carte&&cfg.carte[t.carta]==='Casa')&&all.toLowerCase().replace(/\s/g,'').includes(ck.toLowerCase().replace(/\s/g,''))) return {tipo:'Spesa',categoria:CASA};
   if(giro) return {tipo:'Giroconto',categoria:''};
   if(t.conto==='isybank'&&/Versamento contanti/.test(d)) return {tipo:'Entrata extra',categoria:AN};
   const scopo=t.carta&&cfg.carte?cfg.carte[t.carta]:null;
+  if(scopo==='Casa') return {tipo:'Casa comune',categoria:guessCat(d)};
   if(t.importo>0 && !t.carta && !(t.conto==='Revolut' && !/^(Pagamento da|Transfer from|Bonifico|Ricarica)/i.test(d))){ // soldi ricevuti
     return {tipo:'Entrata extra',categoria:ov||''};
   }
@@ -526,7 +533,7 @@ function classify(t,cfg){
   return {tipo:'Spesa',categoria:cat};
 }
 function normKey(d){return d.toLowerCase().replace(/[^a-zàèéìòù0-9 ]/g,'').replace(/\s+/g,' ').trim();}
-if(false) module.exports={lineify,detect,parseTR,parseBusta,parseRevolut,parseIsy,classify,guessCat,TR,AN,MESI};
+if(false) module.exports={lineify,detect,parseTR,parseBusta,parseRevolut,parseIsy,classify,guessCat,TR,AN,CASA,MESI};
 </script>
 <script>
 const DEFAULT_DATA={"cfg":{"nome":"","carte":{},"piano":{"stipendio":2150,"personale":1200,"abbonamenti":60,"bollette":70},"regole":{},"ibanInvest":""},"buste":[],"mov":[],"anno":2027};
@@ -634,13 +641,14 @@ document.addEventListener('drop',e=>handleFiles([...e.dataTransfer.files].filter
 
 // ---------- calcoli
 function compute(y){
-  const M=[...Array(12)].map(()=>({stip:0,rimbT:0,rimbA:0,extra:0,spese:0,tr:0,an:0,inv:0}));
+  const M=[...Array(12)].map(()=>({stip:0,rimbT:0,rimbA:0,extra:0,spese:0,tr:0,an:0,inv:0,casa:0,comune:0}));
   const cat={},carte={};
   for(const b of S.buste) if(b.anno===y){const m=M[b.mese-1];m.stip+=b.netto-b.rimborsi;m.rimbT+=b.rimborsi;}
   for(const mv of S.mov){ if(+mv.data.slice(0,4)!==y)continue; const i=+mv.data.slice(5,7)-1,c=cls(mv),m=M[i];
     if(c.tipo==='Investimento'){m.inv-=mv.importo;}
+    else if(c.tipo==='Casa comune'){m.comune-=mv.importo;}
     else if(c.tipo==='Entrata extra'){ if(c.categoria===AN)m.rimbA+=mv.importo; else m.extra+=mv.importo; }
-    else if(c.tipo==='Spesa'){const v=-mv.importo; m.spese+=v; if(c.categoria===TR)m.tr+=v; if(c.categoria===AN)m.an+=v;
+    else if(c.tipo==='Spesa'){const v=-mv.importo; m.spese+=v; if(c.categoria===TR)m.tr+=v; if(c.categoria===AN)m.an+=v; if(c.categoria===CASA)m.casa+=v;
       const k=c.categoria||'Senza categoria';(cat[k]=cat[k]||Array(12).fill(0))[i]+=v; const s=scopo(mv);(carte[s]=carte[s]||Array(12).fill(0))[i]+=v;}
   }
   M.forEach(m=>{m.pers=m.spese-m.tr-m.an;m.entr=m.stip+m.rimbT+m.rimbA+m.extra;m.risp=m.entr-m.spese;});
@@ -661,6 +669,8 @@ function render(){
     ['Spese personali',T('pers'),`media ${fmt0(T('pers')/R.nm)} al mese`],
     ['Risparmio',T('risp'),T('entr')?`${Math.round(T('risp')/T('entr')*100)}% delle entrate`:''],
     ['Investito in ETF',T('inv'),`media ${fmt0(T('inv')/R.nm)} al mese · Trade Republic`],
+    ...((T('casa')||T('comune')||(S.cfg.casa&&+S.cfg.casa.quota))?[['Casa (quote versate)',T('casa'),`media ${fmt0(T('casa')/R.nm)} al mese · conto cointestato`]]:[]),
+    ...(T('comune')?[['Spese di casa comuni',T('comune'),'pagate con la carta cointestata · non contano nelle tue spese']]:[]),
     ['Saldo anticipi',T('an')-T('rimbA'),(T('an')-T('rimbA'))>0.005?'ti devono ancora questi soldi':(T('an')-T('rimbA'))<-0.005?'hai ricevuto più di quanto hai anticipato':'nessun anticipo in sospeso']
   ].map(([l,v,s])=>`<div class="tile"><div class="l">${l}</div><div class="v">${fmt0(v)}</div><div class="s">${s}</div></div>`).join('');
   // months table
@@ -706,7 +716,7 @@ function saldiCalcolati(){
     let v=+s0.importo,n=0,last=s0.data;
     for(const m of S.mov){if(m.data<=s0.data)continue;
       if(k==='salvadanaio'){if(m.conto==='isybank'&&m.desc==='Salvadanaio'){v-=m.importo;n++;last=m.data>last?m.data:last;}}
-      else if(m.conto===k){v+=m.importo;n++;last=m.data>last?m.data:last;}}
+      else if(m.conto===k&&!(m.carta&&(S.cfg.carte||{})[m.carta]==='Casa')){v+=m.importo;n++;last=m.data>last?m.data:last;}}
     let estr=null;if(k==='Revolut'){const r=S.mov.filter(m=>m.conto==='Revolut'&&m.saldo!=null&&m.data>s0.data);if(r.length)estr=r[r.length-1].saldo;}
     out.push({k,l,calc:Math.round(v*100)/100,n,last,estr});}
   return out;}
@@ -882,6 +892,8 @@ function renderMese(){
     tile('Speso questa settimana',sett,`${lun.toLocaleDateString('it-IT',{day:'numeric',month:'short'})} – ${dom.toLocaleDateString('it-IT',{day:'numeric',month:'short'})}`)+
     tile(`Abbonamenti a ${MESI[rm-1]}`,abb,`carta Abbonamenti · mese scorso ${fmt0(abbP)}`)+
     tile(`Investito a ${MESI[rm-1]}`,sum(mm.filter(m=>cls(m).tipo==='Investimento').map(m=>-m.importo)),`PAC Trade Republic · totale ${ry}: ${fmt0(sum(compute(ry).M.map(x=>x.inv)))}`)+
+    (S.cfg.casa&&+S.cfg.casa.quota?(()=>{const q=+S.cfg.casa.quota,v=sum(mm.filter(m=>{const c=cls(m);return c.tipo==='Spesa'&&c.categoria===CASA;}).map(m=>-m.importo));return tile(`Quota casa a ${MESI[rm-1]}`,v,v>=q-0.5?`quota di ${fmt0(q)} versata ✓`:`quota fissa ${fmt0(q)} · da versare ${fmt0(q-v)}`);})():'')+
+    (mm.some(m=>cls(m).tipo==='Casa comune')?tile(`Spese di casa a ${MESI[rm-1]}`,sum(mm.filter(m=>cls(m).tipo==='Casa comune').map(m=>-m.importo)),'carta cointestata · non contano nelle tue spese'):'')+
     `<div class="tile"><div class="l">Dati aggiornati al</div><div class="v">${ld?ld.split('-').reverse().join('/'):'—'}</div><div class="s">data dell'ultimo movimento caricato</div></div>`;
   // categorie del mese
   const cm={};mm.forEach(m=>{const c=cls(m);if(c.tipo==='Spesa'){cm[c.categoria||'Senza categoria']=(cm[c.categoria||'Senza categoria']||0)-m.importo;}});
@@ -955,7 +967,7 @@ document.getElementById('dlg').addEventListener('close',()=>{const dl=document.g
   const ty=document.getElementById('cty').value;
   S.mov.push({id:'man|'+Date.now(),data:dt,desc:de,importo:ty==='Spesa'?-im:im,conto:'Contanti',carta:null,rif:'',contro:'',manuale:true,manCat:document.getElementById('cca').value,manTipo:ty});S.mov.sort((a,b)=>a.data<b.data?-1:1);save();render();});
 function renderSet(){
-  document.getElementById('scarte').innerHTML='<tr><th>Ultime 4 cifre</th><th>Scopo</th><th></th></tr>'+Object.entries(S.cfg.carte).map(([k,v])=>`<tr><td>${esc(k)}</td><td><select data-card="${esc(k)}">${['Personale','Trasferte','Anticipi','Abbonamenti','Altro'].map(o=>`<option ${o===v?'selected':''}>${o}</option>`).join('')}</select></td><td><button class="g" data-rmcard="${esc(k)}">✕</button></td></tr>`).join('');
+  document.getElementById('scarte').innerHTML='<tr><th>Ultime 4 cifre</th><th>Scopo</th><th></th></tr>'+Object.entries(S.cfg.carte).map(([k,v])=>`<tr><td>${esc(k)}</td><td><select data-card="${esc(k)}">${['Personale','Trasferte','Anticipi','Abbonamenti','Casa','Altro'].map(o=>`<option ${o===v?'selected':''}>${o}</option>`).join('')}</select></td><td><button class="g" data-rmcard="${esc(k)}">✕</button></td></tr>`).join('');
 
 
 
@@ -1000,6 +1012,9 @@ document.getElementById('anno').onchange=()=>render();
 
 window.addEventListener('resize',()=>{chart(compute(S.anno).M);renderMese();});
 if(!S.cfg.cats)S.cfg.cats=CATS0;
+if(!S.cfg.cats.some(c=>c[0]===CASA))S.cfg.cats.push([CASA,0]);
+{const q=document.getElementById('casaq'),k=document.getElementById('casak'),c=S.cfg.casa||{};q.value=c.quota||'';k.value=c.chiave||'';
+ [q,k].forEach(el=>el.addEventListener('change',()=>{S.cfg.casa={quota:q.value,chiave:k.value.trim()};save();render();msg('Impostazioni casa salvate.');}));}
 document.getElementById('iban').value=S.cfg.ibanInvest||'';document.getElementById('iban').onchange=e=>{S.cfg.ibanInvest=e.target.value.trim();save();render();};
 document.getElementById('invval').onchange=e=>{S.cfg.inv=S.cfg.inv||{};S.cfg.inv.valore=e.target.value===''?null:+e.target.value;S.cfg.inv.dataValore=new Date().toISOString().slice(0,10);save();renderPat();};
 
