@@ -197,6 +197,14 @@ dialog h2{margin:0;font-size:18px}
     <div class="card set"><h2>Come funziona</h2><p class="muted">Il programma mostra solo le spese che hai fatto davvero, senza previsioni né budget. Le categorie si correggono in Movimenti con la tendina.</p></div>
   </div>
   <div class="card set"><h2>Buste paga caricate</h2><table id="sbuste"></table></div>
+  <div class="card set"><h2>Sincronizzazione automatica telefono ↔ PC</h2>
+    <p class="muted">I dati vengono salvati in un tuo repository <b>privato</b> su GitHub: ogni modifica fatta sul telefono o sul PC arriva da sola sull'altro. Da fare una volta per ogni dispositivo.</p>
+    <table><tr><td>Utente GitHub</td><td><input id="ghu" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="es. mario-rossi"></td></tr>
+    <tr><td>Repository privato</td><td><input id="ghr" autocomplete="off" autocapitalize="off" spellcheck="false" value="lemiespese-dati"></td></tr>
+    <tr><td>Codice di accesso (token)</td><td><input id="ghk" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…"></td></tr></table>
+    <p id="ghstat" class="muted"></p>
+    <button class="b" id="ghgo">Collega</button> <button class="g" id="ghnow">Sincronizza ora</button> <button class="g" id="ghoff">Scollega</button>
+  </div>
   <div class="card"><h2>File dati su OneDrive</h2>
     <p class="muted">Collega un file nella tua cartella OneDrive: il programma ci salva tutto da solo a ogni modifica, e su un altro PC con OneDrive trovi gli stessi dati. Funziona con Edge e Chrome.</p>
     <p id="fstat"></p>
@@ -442,7 +450,49 @@ const CATS0=[["Ristoranti, bar e delivery",250],["Spesa alimentare",100],["Bolle
 const KEY="spese_riccardo_v2";
 let S=load();
 function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.mov)return s;}catch(e){}return JSON.parse(JSON.stringify(DEFAULT_DATA));}
-function save(){S.modificato=new Date().toISOString();localStorage.setItem(KEY,JSON.stringify(S));scheduleWrite();}
+function save(){S.modificato=new Date().toISOString();localStorage.setItem(KEY,JSON.stringify(S));scheduleWrite();if(typeof ghSchedule==='function')ghSchedule();if(typeof syncPill==='function')syncPill();}
+// ---------- sincronizzazione con repository privato GitHub
+const GHK='spese_gh_v1';let GH=null;try{GH=JSON.parse(localStorage.getItem(GHK)||'null');}catch(e){}
+let ghSha=null,ghTimer=null,ghBusy=false,ghAgain=false,ghLast=null,ghErr=null;
+const b64e=s=>{const b=new TextEncoder().encode(s);let o='';for(let i=0;i<b.length;i+=0x8000)o+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));return btoa(o);};
+const b64d=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g,'')),c=>c.charCodeAt(0)));
+function ghUrl(p){return `https://api.github.com/repos/${encodeURIComponent(GH.u)}/${encodeURIComponent(GH.r)}${p||''}`;}
+function ghH(a){return {Authorization:'Bearer '+GH.k,Accept:a||'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'};}
+async function ghPull(){const r=await fetch(ghUrl('/contents/spese-dati.json')+'?t='+Date.now(),{headers:ghH(),cache:'no-store'});
+  if(r.status===404)return null;if(!r.ok)throw new Error(r.status===401?'codice di accesso non valido o scaduto':'GitHub ha risposto '+r.status);
+  const j=await r.json();let txt=j.content?b64d(j.content):null;
+  if(!txt){const r2=await fetch(ghUrl('/contents/spese-dati.json')+'?t='+Date.now(),{headers:ghH('application/vnd.github.raw+json'),cache:'no-store'});if(!r2.ok)throw new Error('lettura '+r2.status);txt=await r2.text();}
+  return {sha:j.sha,txt,data:JSON.parse(txt)};}
+async function ghPush(sha){const body={message:'Aggiornamento dati '+new Date().toISOString(),content:b64e(JSON.stringify(S))};if(sha)body.sha=sha;
+  const r=await fetch(ghUrl('/contents/spese-dati.json'),{method:'PUT',headers:{...ghH(),'Content-Type':'application/json'},body:JSON.stringify(body)});
+  if(r.status===409||r.status===422)return false;if(!r.ok)throw new Error(r.status===403||r.status===404?'il codice non ha il permesso di scrivere nel repository':'salvataggio '+r.status);
+  const j=await r.json();ghSha=j.content.sha;return true;}
+async function ghSync(){if(!GH)return;if(ghBusy){ghAgain=true;return;}ghBusy=true;syncPill();let changed=false;
+  try{for(let i=0;i<4;i++){const rem=await ghPull();
+      if(rem&&rem.sha!==ghSha){const before=JSON.stringify(S);S=mergeState(S,rem.data);if(!S.cfg.cats)S.cfg.cats=CATS0;localStorage.setItem(KEY,JSON.stringify(S));if(JSON.stringify(S)!==before)changed=true;}
+      if(rem)ghSha=rem.sha;
+      if(rem&&JSON.stringify(S)===rem.txt)break;
+      if(await ghPush(rem?rem.sha:null))break;}
+    ghLast=new Date();ghErr=null;}
+  catch(e){ghErr=e.message||'errore di rete';}
+  ghBusy=false;syncPill();ghStat();if(changed)render();
+  if(ghAgain){ghAgain=false;setTimeout(ghSync,300);}}
+function ghSchedule(){if(!GH)return;clearTimeout(ghTimer);ghTimer=setTimeout(ghSync,1200);}
+function ghStat(){const e=document.getElementById('ghstat');if(!e)return;
+  e.textContent=!GH?'Non collegato: i dati restano solo su questo dispositivo.':ghErr?'⚠ Errore: '+ghErr:ghLast?'✓ Collegato a '+GH.u+'/'+GH.r+' · ultima sincronizzazione alle '+ghLast.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'}):'Collegato, sincronizzazione in corso…';}
+async function ghConnect(){const u=document.getElementById('ghu').value.trim(),r=document.getElementById('ghr').value.trim(),k=document.getElementById('ghk').value.trim();
+  if(!u||!r||!k){msg('Compila utente, repository e codice di accesso.');return;}
+  const old=GH;GH={u,r,k};
+  try{const x=await fetch(ghUrl(),{headers:ghH(),cache:'no-store'});
+    if(x.status===401)throw new Error('codice di accesso non valido');if(x.status===404)throw new Error('repository non trovato, oppure il codice non ha accesso a questo repository');if(!x.ok)throw new Error('GitHub ha risposto '+x.status);
+    const j=await x.json();if(!j.private)throw new Error('il repository è pubblico: rendilo privato (Settings → Change visibility) prima di collegarlo');
+    localStorage.setItem(GHK,JSON.stringify(GH));ghSha=null;document.getElementById('ghk').value='';await ghSync();
+    if(!ghErr)msg('Sincronizzazione attiva: da ora telefono e PC si aggiornano da soli.');else msg('Collegato, ma la sincronizzazione ha dato un errore: '+ghErr);}
+  catch(e){GH=old;msg('Non riesco a collegarmi: '+e.message);}ghStat();syncPill();}
+window.addEventListener('focus',()=>ghSync());document.addEventListener('visibilitychange',()=>{if(!document.hidden)ghSync();});
+setInterval(()=>{if(!document.hidden)ghSync();},30000);
+window.addEventListener('online',()=>ghSync());
+function markSynced(){S.ultimoBackup=S.sincronizzato=new Date().toISOString();localStorage.setItem(KEY,JSON.stringify(S));syncPill();}
 // ---------- file su OneDrive (File System Access API + IndexedDB per ricordare il file)
 let FH=null,wTimer=null,lastWrite=null,fileErr=null;
 const FS_OK='showSaveFilePicker' in window;
@@ -450,8 +500,24 @@ function idb(){return new Promise((res,rej)=>{const r=indexedDB.open('spese_fs',
 async function idbSet(k,v){const db=await idb();return new Promise(r=>{const t=db.transaction('k','readwrite');t.objectStore('k').put(v,k);t.oncomplete=r;});}
 async function idbGet(k){const db=await idb();return new Promise(r=>{const q=db.transaction('k').objectStore('k').get(k);q.onsuccess=()=>r(q.result);q.onerror=()=>r(null);});}
 function scheduleWrite(){if(!FH)return;clearTimeout(wTimer);wTimer=setTimeout(writeFile,400);}
-async function writeFile(){try{const w=await FH.createWritable();await w.write(JSON.stringify(S));await w.close();lastWrite=new Date();fileErr=null;}catch(e){fileErr=e.message;}syncPill();}
-async function readFile(){const f=await FH.getFile();const d=JSON.parse(await f.text());if(!d.mov)throw new Error('file non valido');S=d;if(!S.cfg.cats)S.cfg.cats=CATS0;localStorage.setItem(KEY,JSON.stringify(S));}
+// unisce due copie dei dati (PC e telefono): movimenti, buste e acquisti ETF di entrambe; impostazioni dalla copia modificata per ultima
+function mergeState(a,b){if(!a||!a.mov)return b;if(!b||!b.mov)return a;
+  const nw=(a.modificato||'')>=(b.modificato||'')?a:b,od=nw===a?b:a,R=JSON.parse(JSON.stringify(nw));
+  const del=new Set([...(a.eliminati||[]),...(b.eliminati||[])]);R.eliminati=[...del];
+  const un=(x,y,k)=>{const m=new Map();(y||[]).forEach(e=>m.set(k(e),e));(x||[]).forEach(e=>m.set(k(e),e));return [...m.values()];};
+  R.mov=un(nw.mov,od.mov,e=>e.id).filter(e=>!del.has(e.id)).sort((p,q)=>p.data<q.data?-1:1);
+  R.buste=un(nw.buste,od.buste,e=>e.anno+'-'+e.mese);
+  R.etf=un(nw.etf,od.etf,e=>e.id).filter(e=>!del.has(e.id));
+  R.cfg.regole={...(od.cfg&&od.cfg.regole||{}),...(nw.cfg&&nw.cfg.regole||{})};
+  return R;}
+let lastSeen=0;
+async function writeFile(){try{const f=await FH.getFile();if(f.lastModified>lastSeen+1000){const d=JSON.parse(await f.text());if(d.mov){S=mergeState(S,d);localStorage.setItem(KEY,JSON.stringify(S));}}
+  const w=await FH.createWritable();await w.write(JSON.stringify(S));await w.close();lastWrite=new Date();lastSeen=(await FH.getFile()).lastModified;fileErr=null;}catch(e){fileErr=e.message;}syncPill();}
+async function readFile(){const f=await FH.getFile();const d=JSON.parse(await f.text());if(!d.mov)throw new Error('file non valido');S=mergeState(S,d);if(!S.cfg.cats)S.cfg.cats=CATS0;localStorage.setItem(KEY,JSON.stringify(S));lastSeen=f.lastModified;}
+// quando torni sulla finestra del PC, rilegge il file se è cambiato (per esempio salvato dal telefono)
+async function checkFile(){if(!FH)return;try{const f=await FH.getFile();if(f.lastModified>lastSeen+1000){const n=S.mov.length;await readFile();render();const d=S.mov.length-n;msg('Dati aggiornati dal file su OneDrive'+(d>0?`: ${d} movimenti nuovi.`:'.'));}}catch(e){}}
+window.addEventListener('focus',checkFile);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkFile();});
+setInterval(()=>{if(!document.hidden)checkFile();},30000);
 const PICK={types:[{description:'Dati spese',accept:{'application/json':['.json']}}]};
 async function fileNew(){try{FH=await showSaveFilePicker({...PICK,suggestedName:'spese-dati.json'});await idbSet('h',FH);await writeFile();msg('File dati creato: da ora ogni modifica viene salvata lì.');render();}catch(e){if(e.name!=='AbortError')msg('Errore: '+e.message);}}
 async function fileOpen(){try{[FH]=await showOpenFilePicker(PICK);await idbSet('h',FH);await readFile();msg('Dati caricati dal file '+FH.name+'.');render();}catch(e){if(e.name!=='AbortError')msg('Errore: '+e.message);}}
@@ -460,10 +526,12 @@ async function fileReconnect(){const h=await idbGet('h');if(!h)return;
   else{document.getElementById('reopen').classList.remove('hide');document.getElementById('reopenbtn').onclick=async()=>{if((await h.requestPermission({mode:'readwrite'}))==='granted'){FH=h;try{await readFile();}catch(e){msg('Non riesco a leggere il file: '+e.message);}document.getElementById('reopen').classList.add('hide');render();}};}
   syncPill();}
 function syncPill(){const p=document.getElementById('sync');if(!p)return;
-  if(FH&&!fileErr){p.className='pill sync ok';p.textContent='☁ '+FH.name+(lastWrite?' · salvato '+lastWrite.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'}):'');}
+  if(GH){p.className='pill sync '+(ghErr?'warn':'ok');p.textContent=ghErr?'⚠ sincronizzazione non riuscita':ghBusy?'↻ sincronizzo…':'☁ sincronizzato'+(ghLast?' '+ghLast.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'}):'');p.title=ghErr||'';}
+  else if(FH&&!fileErr){p.className='pill sync ok';p.textContent='☁ '+FH.name+(lastWrite?' · salvato '+lastWrite.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'}):'');}
   else if(FH&&fileErr){p.className='pill sync warn';p.textContent='⚠ errore salvataggio file';p.title=fileErr;}
-  else{p.className='pill sync warn';p.textContent=FS_OK?'Dati solo in questo browser':'Sincronizza in Altro';}
-  const p2=document.getElementById('sync2');if(p2){p2.className=p.className+' hide-d';p2.textContent=FH&&!fileErr?'☁':'⚠';p2.title=p.textContent;p2.onclick=()=>go('imp');}
+  else if(!FS_OK&&S.sincronizzato&&S.sincronizzato>=(S.modificato||'')){p.className='pill sync ok';p.textContent='☁ salvato su OneDrive';}
+  else{p.className='pill sync warn';p.textContent=FS_OK?'Dati solo in questo browser':'⚠ Da salvare su OneDrive';}
+  const p2=document.getElementById('sync2');if(p2){p2.className=p.className+' hide-d';p2.textContent=(GH?!ghErr:(FH&&!fileErr))?'☁':'⚠';p2.title=p.textContent;p2.onclick=()=>go('imp');}
   const fs=document.getElementById('fstat');if(fs)fs.textContent=FH?('Collegato a: '+FH.name):(FS_OK?'Nessun file collegato.':'Su telefono e tablet: "Apri dati da OneDrive" per caricare il file spese-dati.json dal PC; dopo aver aggiunto qualcosa, "Salva dati su OneDrive" e scegli la cartella OneDrive (sovrascrivi il file).');}
 const fmt=v=>(v<0?'-':'')+Math.abs(v).toLocaleString('it-IT',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
 const fmt0=v=>(v<0?'-':'')+Math.abs(Math.round(v)).toLocaleString('it-IT')+' €';
@@ -786,7 +854,7 @@ document.getElementById('movt').addEventListener('click',e=>{const el=e.target.c
   document.getElementById('mamt').textContent=(m.importo>0?'+':'')+fmt(m.importo);document.getElementById('mref').textContent=[m.rif,m.contro].filter(Boolean).join(' · ');
   document.getElementById('mcatsel').innerHTML=catOptions(c.categoria);document.getElementById('mtipo').value=c.tipo;document.getElementById('mdel').style.display=m.manuale?'':'none';document.getElementById('mdlg').showModal();});
 document.getElementById('mdlg').addEventListener('close',()=>{const v=document.getElementById('mdlg').returnValue,m=editMov;if(!m)return;
-  if(v==='del'){S.mov=S.mov.filter(x=>x!==m);}
+  if(v==='del'){S.mov=S.mov.filter(x=>x!==m);S.eliminati=S.eliminati||[];S.eliminati.push(m.id);}
   else if(v==='ok'){const c=cls(m),nc=document.getElementById('mcatsel').value,nt=document.getElementById('mtipo').value;
     if(nc!==c.categoria){S.cfg.regole[normKey(m.desc)]=nc;S.mov.forEach(x=>{if(normKey(x.desc)===normKey(m.desc))delete x.manCat;});m.manCat=nc;}
     if(nt!==c.tipo)m.manTipo=nt;}
@@ -833,15 +901,19 @@ document.getElementById('sync').onclick=()=>document.querySelector('nav button[d
 if(!FS_OK){
   document.getElementById('fnew').textContent='Salva dati su OneDrive';document.getElementById('fopen').textContent='Apri dati da OneDrive';document.getElementById('funlink').style.display='none';
   document.getElementById('fnew').onclick=async()=>{const blob=new Blob([JSON.stringify(S)],{type:'application/json'});const f=new File([blob],'spese-dati.json',{type:'application/json'});
-    if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:'spese-dati.json'});S.ultimoBackup=new Date().toISOString();save();return;}catch(e){if(e.name==='AbortError')return;}}
-    dl('spese-dati.json',JSON.stringify(S),'application/json');S.ultimoBackup=new Date().toISOString();save();};
+    if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:'spese-dati.json'});markSynced();return;}catch(e){if(e.name==='AbortError')return;}}
+    dl('spese-dati.json',JSON.stringify(S),'application/json');markSynced();};
   const inp=document.createElement('input');inp.type='file';inp.accept='.json,application/json';inp.hidden=true;document.body.appendChild(inp);
   document.getElementById('fopen').onclick=()=>inp.click();
-  inp.onchange=async()=>{try{const d=JSON.parse(await inp.files[0].text());if(!d.mov)throw 0;S=d;if(!S.cfg.cats)S.cfg.cats=CATS0;localStorage.setItem(KEY,JSON.stringify(S));render();msg('Dati caricati da '+inp.files[0].name+'.');}catch(_){msg('File dati non valido.');}inp.value='';};
+  inp.onchange=async()=>{try{const d=JSON.parse(await inp.files[0].text());if(!d.mov)throw 0;const n=S.mov.length;S=S.mov.length||S.buste.length?mergeState(S,d):d;if(!S.cfg.cats)S.cfg.cats=CATS0;localStorage.setItem(KEY,JSON.stringify(S));render();msg('Dati caricati da '+inp.files[0].name+(S.mov.length-n>0?`: ${S.mov.length-n} movimenti nuovi.`:'.')+' Ricordati di usare "Salva dati su OneDrive" dopo ogni modifica.');}catch(_){msg('File dati non valido.');}inp.value='';};
 }
 document.getElementById('bk').addEventListener('click',()=>{S.ultimoBackup=new Date().toISOString();save();});
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 render();go('mese');syncPill();if(FS_OK)fileReconnect();
+document.getElementById('ghgo').onclick=ghConnect;document.getElementById('ghnow').onclick=()=>{ghSync().then(()=>msg(ghErr?'Errore: '+ghErr:'Sincronizzato.'));};
+document.getElementById('ghoff').onclick=()=>{GH=null;localStorage.removeItem(GHK);ghErr=null;ghLast=null;ghStat();syncPill();msg('Sincronizzazione scollegata su questo dispositivo: i dati restano qui.');};
+if(GH){document.getElementById('ghu').value=GH.u;document.getElementById('ghr').value=GH.r;document.getElementById('ghk').placeholder='salvato su questo dispositivo';}
+ghStat();ghSync();
 </script>
 </body>
 </html>
