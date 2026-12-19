@@ -102,7 +102,7 @@ dialog h2{margin:0;font-size:18px}
   #top h1{font-size:24px}
   .wrap{padding:4px 14px calc(96px + env(safe-area-inset-bottom))}
   .hero{padding:22px 18px 18px;border-radius:24px}.hero .v{font-size:38px}
-  .qa{gap:6px;justify-content:space-between}
+  .qa{gap:22px}
   .tiles{grid-template-columns:1fr 1fr;gap:10px}.tile{padding:14px}.tile .v{font-size:21px}
   .drop{display:none}
   .card{padding:14px;border-radius:18px}
@@ -769,8 +769,8 @@ function emo(c){return c.tipo==='Giroconto'?'🔄':c.tipo==='Investimento'?'📈
 function renderHero(pers,persP,ref){const [ry,rm]=ref.split('-').map(Number);const d=persP?((pers-persP)/persP*100):null;
   document.getElementById('hero').innerHTML=`<div class="l">Spese personali · ${MESI[rm-1]} ${ry}</div><div class="v">${fmt(pers)}</div>
   ${d!=null?`<span class="chip">${d>0?'▲':'▼'} ${Math.abs(Math.round(d))}% rispetto al mese scorso</span>`:''}<span class="chip">mese scorso ${fmt0(persP)}</span>
-  <div class="qa"><label for="file"><span class="c">📄</span>Carica PDF</label><button id="qaCash"><span class="c">💵</span>Contanti</button><button id="qaMov"><span class="c">☰</span>Movimenti</button><button id="qaPat"><span class="c">🏦</span>Patrimonio</button></div>`;
-  document.getElementById('qaCash').onclick=()=>document.getElementById('add').click();document.getElementById('qaMov').onclick=()=>go('mov');document.getElementById('qaPat').onclick=()=>go('pat');}
+  <div class="qa"><label for="file"><span class="c">📄</span>Carica PDF</label><button id="qaCash"><span class="c">💵</span>Contanti</button></div>`;
+  document.getElementById('qaCash').onclick=()=>document.getElementById('add').click();}
 function renderMese(){
   const oggi=new Date(); const ld=lastData();
   // mese di riferimento: quello di oggi, oppure l'ultimo con dati se oggi non ne ha
