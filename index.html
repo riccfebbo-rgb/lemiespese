@@ -810,7 +810,7 @@ function renderMese(){
   if(ld){const gg=Math.round((oggi-new Date(ld))/864e5); if(gg>35) A.push(`L'ultimo movimento caricato è di ${gg} giorni fa: carica l'estratto Revolut più recente.`);}
 
 
-  const rate=mm.filter(m=>cls(m).categoria==="Pagamenti a rate (Klarna, PayPal…)");if(rate.length)A.push(`Questo mese hai ${rate.length===1?'1 pagamento':rate.length+' pagamenti'} a rate (Klarna/Scalapay/PayPal): sono spese già fatte che continui a pagare.`);
+  const rate=mm.filter(m=>cls(m).categoria==="Pagamenti a rate (Klarna, PayPal…)");if(rate.length)A.push(`Questo mese hai pagato ${rate.length===1?'1 rata':rate.length+' rate'} di acquisti a rate (Klarna/Scalapay/PayPal) per ${fmt(-sum(rate.map(m=>m.importo)))}. Se il mese prossimo non ce ne sono, questo avviso sparisce da solo.`);
   const allY=compute(ry).M, an=sum(allY.map(m=>m.an))-sum(allY.map(m=>m.rimbA)), tr=sum(allY.map(m=>m.tr))-sum(allY.map(m=>m.rimbT));
   if(an>0.5) A.push(`Anticipi: ti devono ancora ${fmt(an)} nel ${ry}.`);
   if(tr>100) A.push(`Trasferte: ${fmt(tr)} spesi nel ${ry} non risultano ancora rimborsati in busta (di solito arrivano 1-2 mesi dopo).`);
