@@ -181,10 +181,9 @@ dialog h2{margin:0;font-size:20px;font-weight:620;letter-spacing:-.03em}
 </div>
 <div class="wrap">
 <div id="msgs"></div>
-<div class="drop" id="drop">Trascina qui le buste paga, gli estratti Revolut e la lista movimenti isybank (PDF). Puoi caricarne più insieme: i doppioni vengono ignorati.</div>
+<div class="drop" id="drop">Trascina qui i PDF: buste paga, estratti Revolut, lista movimenti isybank e acquisti Trade Republic. Puoi caricarne più insieme: i doppioni vengono ignorati.</div>
 
 <section id="v-mese">
-  <div id="reopen" class="msg hide">I tuoi dati sono nel file su OneDrive. <button class="b" id="reopenbtn">Apri i dati</button></div>
   <div class="hero" id="hero"></div>
   <div class="tiles" id="mtiles"></div>
   <div class="grid2">
@@ -249,21 +248,16 @@ dialog h2{margin:0;font-size:20px;font-weight:620;letter-spacing:-.03em}
   </div>
   <div class="card set"><h2>Buste paga caricate</h2><table id="sbuste"></table></div>
   <div class="card set"><h2>Sincronizzazione automatica telefono ↔ PC</h2>
-    <p class="muted">I dati vengono salvati in un tuo repository <b>privato</b> su GitHub: ogni modifica fatta sul telefono o sul PC arriva da sola sull'altro. Da fare una volta per ogni dispositivo.</p>
+    <p class="muted">I dati vengono salvati in un tuo repository <b>privato</b> su GitHub: ogni modifica fatta sul telefono o sul PC arriva da sola sull'altro. Da fare una volta per ogni dispositivo. Il codice di accesso si crea <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener" style="color:var(--acc)">qui</a>: accesso solo a "lemiespese-dati", permesso Contents → Read and write.</p>
     <table><tr><td>Utente GitHub</td><td><input id="ghu" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="es. mario-rossi"></td></tr>
     <tr><td>Repository privato</td><td><input id="ghr" autocomplete="off" autocapitalize="off" spellcheck="false" value="lemiespese-dati"></td></tr>
     <tr><td>Codice di accesso (token)</td><td><input id="ghk" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…"></td></tr></table>
     <p id="ghstat" class="muted"></p>
     <button class="b" id="ghgo">Collega</button> <button class="g" id="ghnow">Sincronizza ora</button> <button class="g" id="ghoff">Scollega</button>
   </div>
-  <div class="card"><h2>File dati su OneDrive</h2>
-    <p class="muted">Collega un file nella tua cartella OneDrive: il programma ci salva tutto da solo a ogni modifica, e su un altro PC con OneDrive trovi gli stessi dati. Funziona con Edge e Chrome.</p>
-    <p id="fstat"></p>
-    <button class="b" id="fnew">Crea file dati su OneDrive</button> <button class="g" id="fopen">Apri file dati esistente</button> <button class="g" id="funlink">Scollega</button>
-  </div>
   <div class="card"><h2>Promemoria mensile</h2><p class="muted">Scarica un promemoria per il calendario (Outlook, Google Calendar, telefono): ogni 1° del mese alle 9:00 ti ricorda di aggiornare il programma.</p><button class="g" id="ics">Scarica promemoria calendario</button></div>
   <div class="card"><h2>Dati e backup</h2>
-    <p class="muted">Se non usi il file su OneDrive, i dati restano solo in questo browser: fai un backup ogni tanto.</p>
+    <p class="muted">Con la sincronizzazione automatica i dati sono già al sicuro nel tuo repository privato. Il backup serve solo come copia in più.</p>
     <button class="g" id="bk">Scarica backup</button> <label class="g" style="display:inline-block;cursor:pointer">Ripristina backup<input type="file" id="rs" accept=".json" hidden></label>
     <button class="g" id="csv">Esporta movimenti (Excel/CSV)</button> <button class="g" id="svuota">Svuota tutto prima di oggi</button> <button class="g" id="wipe">Cancella tutti i movimenti</button>
   </div>
@@ -501,7 +495,7 @@ const CATS0=[["Ristoranti, bar e delivery",250],["Spesa alimentare",100],["Bolle
 const KEY="spese_riccardo_v2";
 let S=load();
 function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.mov)return s;}catch(e){}return JSON.parse(JSON.stringify(DEFAULT_DATA));}
-function save(){S.modificato=new Date().toISOString();localStorage.setItem(KEY,JSON.stringify(S));scheduleWrite();if(typeof ghSchedule==='function')ghSchedule();if(typeof syncPill==='function')syncPill();}
+function save(){S.modificato=new Date().toISOString();localStorage.setItem(KEY,JSON.stringify(S));if(typeof ghSchedule==='function')ghSchedule();if(typeof syncPill==='function')syncPill();}
 // ---------- sincronizzazione con repository privato GitHub
 const GHK='spese_gh_v1';let GH=null;try{GH=JSON.parse(localStorage.getItem(GHK)||'null');}catch(e){}
 let ghSha=null,ghTimer=null,ghBusy=false,ghAgain=false,ghLast=null,ghErr=null;
@@ -543,14 +537,6 @@ async function ghConnect(){const u=document.getElementById('ghu').value.trim(),r
 window.addEventListener('focus',()=>ghSync());document.addEventListener('visibilitychange',()=>{if(!document.hidden)ghSync();});
 setInterval(()=>{if(!document.hidden)ghSync();},30000);
 window.addEventListener('online',()=>ghSync());
-function markSynced(){S.ultimoBackup=S.sincronizzato=new Date().toISOString();localStorage.setItem(KEY,JSON.stringify(S));syncPill();}
-// ---------- file su OneDrive (File System Access API + IndexedDB per ricordare il file)
-let FH=null,wTimer=null,lastWrite=null,fileErr=null;
-const FS_OK='showSaveFilePicker' in window;
-function idb(){return new Promise((res,rej)=>{const r=indexedDB.open('spese_fs',1);r.onupgradeneeded=()=>r.result.createObjectStore('k');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
-async function idbSet(k,v){const db=await idb();return new Promise(r=>{const t=db.transaction('k','readwrite');t.objectStore('k').put(v,k);t.oncomplete=r;});}
-async function idbGet(k){const db=await idb();return new Promise(r=>{const q=db.transaction('k').objectStore('k').get(k);q.onsuccess=()=>r(q.result);q.onerror=()=>r(null);});}
-function scheduleWrite(){if(!FH)return;clearTimeout(wTimer);wTimer=setTimeout(writeFile,400);}
 // unisce due copie dei dati (PC e telefono): movimenti, buste e acquisti ETF di entrambe; impostazioni dalla copia modificata per ultima
 function mergeState(a,b){if(!a||!a.mov)return b;if(!b||!b.mov)return a;
   const nw=(a.modificato||'')>=(b.modificato||'')?a:b,od=nw===a?b:a,R=JSON.parse(JSON.stringify(nw));
@@ -561,29 +547,11 @@ function mergeState(a,b){if(!a||!a.mov)return b;if(!b||!b.mov)return a;
   R.etf=un(nw.etf,od.etf,e=>e.id).filter(e=>!del.has(e.id));
   R.cfg.regole={...(od.cfg&&od.cfg.regole||{}),...(nw.cfg&&nw.cfg.regole||{})};
   return R;}
-let lastSeen=0;
-async function writeFile(){try{const f=await FH.getFile();if(f.lastModified>lastSeen+1000){const d=JSON.parse(await f.text());if(d.mov){S=mergeState(S,d);localStorage.setItem(KEY,JSON.stringify(S));}}
-  const w=await FH.createWritable();await w.write(JSON.stringify(S));await w.close();lastWrite=new Date();lastSeen=(await FH.getFile()).lastModified;fileErr=null;}catch(e){fileErr=e.message;}syncPill();}
-async function readFile(){const f=await FH.getFile();const d=JSON.parse(await f.text());if(!d.mov)throw new Error('file non valido');S=mergeState(S,d);if(!S.cfg.cats)S.cfg.cats=CATS0;localStorage.setItem(KEY,JSON.stringify(S));lastSeen=f.lastModified;}
-// quando torni sulla finestra del PC, rilegge il file se è cambiato (per esempio salvato dal telefono)
-async function checkFile(){if(!FH)return;try{const f=await FH.getFile();if(f.lastModified>lastSeen+1000){const n=S.mov.length;await readFile();render();const d=S.mov.length-n;msg('Dati aggiornati dal file su OneDrive'+(d>0?`: ${d} movimenti nuovi.`:'.'));}}catch(e){}}
-window.addEventListener('focus',checkFile);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkFile();});
-setInterval(()=>{if(!document.hidden)checkFile();},30000);
-const PICK={types:[{description:'Dati spese',accept:{'application/json':['.json']}}]};
-async function fileNew(){try{FH=await showSaveFilePicker({...PICK,suggestedName:'spese-dati.json'});await idbSet('h',FH);await writeFile();msg('File dati creato: da ora ogni modifica viene salvata lì.');render();}catch(e){if(e.name!=='AbortError')msg('Errore: '+e.message);}}
-async function fileOpen(){try{[FH]=await showOpenFilePicker(PICK);await idbSet('h',FH);await readFile();msg('Dati caricati dal file '+FH.name+'.');render();}catch(e){if(e.name!=='AbortError')msg('Errore: '+e.message);}}
-async function fileReconnect(){const h=await idbGet('h');if(!h)return;
-  if((await h.queryPermission({mode:'readwrite'}))==='granted'){FH=h;try{await readFile();}catch(e){fileErr=e.message;}render();}
-  else{document.getElementById('reopen').classList.remove('hide');document.getElementById('reopenbtn').onclick=async()=>{if((await h.requestPermission({mode:'readwrite'}))==='granted'){FH=h;try{await readFile();}catch(e){msg('Non riesco a leggere il file: '+e.message);}document.getElementById('reopen').classList.add('hide');render();}};}
-  syncPill();}
 function syncPill(){const p=document.getElementById('sync');if(!p)return;
   if(GH){p.className='pill sync '+(ghErr?'warn':'ok');p.textContent=ghErr?'⚠ sincronizzazione non riuscita':ghBusy?'↻ sincronizzo…':'☁ sincronizzato'+(ghLast?' '+ghLast.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'}):'');p.title=ghErr||'';}
-  else if(FH&&!fileErr){p.className='pill sync ok';p.textContent='☁ '+FH.name+(lastWrite?' · salvato '+lastWrite.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'}):'');}
-  else if(FH&&fileErr){p.className='pill sync warn';p.textContent='⚠ errore salvataggio file';p.title=fileErr;}
-  else if(!FS_OK&&S.sincronizzato&&S.sincronizzato>=(S.modificato||'')){p.className='pill sync ok';p.textContent='☁ salvato su OneDrive';}
-  else{p.className='pill sync warn';p.textContent=FS_OK?'Dati solo in questo browser':'⚠ Da salvare su OneDrive';}
-  const p2=document.getElementById('sync2');if(p2){p2.className=p.className+' hide-d';p2.textContent=(GH?!ghErr:(FH&&!fileErr))?'☁':'⚠';p2.title=p.textContent;p2.onclick=()=>go('imp');}
-  const fs=document.getElementById('fstat');if(fs)fs.textContent=FH?('Collegato a: '+FH.name):(FS_OK?'Nessun file collegato.':'Su telefono e tablet: "Apri dati da OneDrive" per caricare il file spese-dati.json dal PC; dopo aver aggiunto qualcosa, "Salva dati su OneDrive" e scegli la cartella OneDrive (sovrascrivi il file).');}
+  else{p.className='pill sync warn';p.textContent='Sincronizzazione non attiva';}
+  const p2=document.getElementById('sync2');if(p2){p2.className=p.className+' hide-d';p2.textContent=GH&&!ghErr?'☁':'⚠';p2.title=p.textContent;p2.onclick=()=>go('imp');}
+}
 const fmt=v=>(v<0?'-':'')+Math.abs(v).toLocaleString('it-IT',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
 const fmt0=v=>(v<0?'-':'')+Math.abs(Math.round(v)).toLocaleString('it-IT')+' €';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -595,21 +563,25 @@ function msg(t){const d=document.createElement('div');d.className='msg';d.textCo
 pdfjsLib.GlobalWorkerOptions.workerSrc=URL.createObjectURL(new Blob([Uint8Array.from(atob(WORKER_B64),c=>c.charCodeAt(0))],{type:'text/javascript'}));
 async function readPdf(buf){const doc=await pdfjsLib.getDocument({data:buf}).promise;const pages=[];
   for(let p=1;p<=doc.numPages;p++){const pg=await doc.getPage(p);const tc=await pg.getTextContent();pages.push(tc.items.map(i=>({str:i.str,x:i.transform[4],y:i.transform[5],w:i.width})));}return lineify(pages);}
-async function handleFiles(files){
+async function handleFiles(files){const out=[],bad=[],note=t=>out.push(t),n0=[S.mov.length,S.buste.length,(S.etf||[]).length];
   for(const f of files){
     try{
       const L=await readPdf(new Uint8Array(await f.arrayBuffer())); const k=detect(L);
-      if(k==='busta'){const b=parseBusta(L);S.eliminati=(S.eliminati||[]).filter(x=>x!=='busta|'+b.anno+'-'+b.mese);S.buste=S.buste.filter(x=>!(x.anno===b.anno&&x.mese===b.mese));S.buste.push(b);msg(`${f.name}: busta paga di ${MESI[b.mese-1]} ${b.anno} caricata (netto ${fmt(b.netto)}).`);}
+      if(k==='busta'){const b=parseBusta(L);S.eliminati=(S.eliminati||[]).filter(x=>x!=='busta|'+b.anno+'-'+b.mese);S.buste=S.buste.filter(x=>!(x.anno===b.anno&&x.mese===b.mese));S.buste.push(b);note(`${f.name}: busta paga di ${MESI[b.mese-1]} ${b.anno} caricata (netto ${fmt(b.netto)}).`);}
       else if(k==='revolut'||k==='isy'){const tx=k==='revolut'?parseRevolut(L):parseIsy(L);const ids=new Set(S.mov.map(m=>m.id));let n=0;
         for(const t of tx){if(ids.has(t.id))continue;S.mov.push(t);n++;}
-        msg(`${f.name}: ${tx.length} movimenti letti, ${n} nuovi${tx.length-n?`, ${tx.length-n} già presenti`:''}.`);}
+        note(`${f.name}: ${tx.length} movimenti letti, ${n} nuovi${tx.length-n?`, ${tx.length-n} già presenti`:''}.`);}
       else if(k==='tr'){const ops=parseTR(L);S.etf=S.etf||[];const ids=new Set(S.etf.map(e=>e.id));let n=0;
         for(const o of ops){if(ids.has(o.id))continue;S.etf.push(o);n++;}
-        msg(n?`${f.name}: acquisto ETF del ${ops[0].data.split('-').reverse().join('/')} caricato (${ops.map(o=>o.quote.toLocaleString('it-IT',{maximumFractionDigits:6})+' quote a '+fmt(o.prezzo)).join(', ')}).`:`${f.name}: acquisto già caricato.`);}
-      else msg(`${f.name}: non riconosco questo PDF. Accetto buste paga, estratti Revolut, "Lista movimenti" isybank e conferme di acquisto Trade Republic.`);
-    }catch(e){console.error(e);msg(`${f.name}: errore nella lettura (${e.message}).`);}
+        note(n?`${f.name}: acquisto ETF del ${ops[0].data.split('-').reverse().join('/')} caricato (${ops.map(o=>o.quote.toLocaleString('it-IT',{maximumFractionDigits:6})+' quote a '+fmt(o.prezzo)).join(', ')}).`:`${f.name}: acquisto già caricato.`);}
+      else bad.push(`${f.name}: non riconosco questo PDF. Accetto buste paga, estratti Revolut, "Lista movimenti" isybank e conferme di acquisto Trade Republic.`);
+    }catch(e){console.error(e);bad.push(`${f.name}: errore nella lettura (${e.message}).`);}
   }
   S.mov.sort((a,b)=>a.data<b.data?-1:1);save();render();
+  if(out.length<=2)out.forEach(t=>msg(t));
+  else{const d=[S.mov.length-n0[0],S.buste.length-n0[1],(S.etf||[]).length-n0[2]];const p=[];if(d[1]>0)p.push(d[1]+(d[1]===1?' busta paga':' buste paga'));if(d[0]>0)p.push(d[0]+' movimenti nuovi');if(d[2]>0)p.push(d[2]+(d[2]===1?' acquisto ETF':' acquisti ETF'));
+    msg(`Caricati ${out.length} PDF: ${p.length?p.join(', '):'nessun dato nuovo (erano già tutti caricati)'}.`);}
+  bad.forEach(t=>msg(t));
 }
 document.getElementById('file').onchange=e=>{handleFiles([...e.target.files]);e.target.value='';};
 const dr=document.getElementById('drop');
@@ -733,7 +705,7 @@ document.getElementById('goals').addEventListener('click',e=>{const t=e.target;l
 function trend(refYM){
   const [y,m]=refYM.split('-').map(Number),pts=[];
   for(let k=11;k>=0;k--){const d=new Date(y,m-1-k,1),ym=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
-    const v=sum(S.mov.filter(x=>x.data.startsWith(ym)).map(x=>{const c=cls(x);return c.tipo==='Spesa'&&c.categoria!==TR&&c.categoria!==AN?-x.importo:0;}));pts.push({ym,lab:MESI[d.getMonth()].slice(0,3)+(d.getMonth()===0?' '+String(d.getFullYear()).slice(2):''),v});}
+    const v=sum(S.mov.filter(x=>x.data.startsWith(ym)).map(x=>{const c=cls(x);return c.tipo==='Spesa'&&c.categoria!==TR&&c.categoria!==AN?-x.importo:0;}));pts.push({ym,lab:MESI[d.getMonth()].slice(0,3),v});}
   const svg=document.getElementById('trend'),W=svg.clientWidth||900,H=220,pl=56,pb=24,pt=10,iw=W-pl-10,ih=H-pb-pt;
   const withData=pts.filter(p=>p.v>0),avg=withData.length?sum(withData.map(p=>p.v))/withData.length:0;
   const mx=Math.max(100,...pts.map(p=>p.v)),step=Math.pow(10,Math.floor(Math.log10(mx))),top=Math.ceil(mx/step)*step,sy=v=>pt+ih-(Math.max(0,v)/top)*ih,bw=Math.min(28,iw/12-10);let g='';
@@ -829,18 +801,18 @@ function renderMese(){
   let ref=oggi.toISOString().slice(0,7); if(ld&&ld.slice(0,7)<ref&&!S.mov.some(m=>m.data.startsWith(ref))) ref=ld.slice(0,7);
   const [ry,rm]=ref.split('-').map(Number); const mm=S.mov.filter(m=>m.data.startsWith(ref));
   const sp=f=>sum(mm.filter(m=>{const c=cls(m);return c.tipo==='Spesa'&&f(m,c);}).map(m=>-m.importo));
-  const pers=sp((m,c)=>c.categoria!==TR&&c.categoria!==AN&&(scopo(m)==='Personale'||m.conto==='Contanti'));
+  const pers=sp((m,c)=>c.categoria!==TR&&c.categoria!==AN);
   const abb=sp((m,c)=>scopo(m)==='Abbonamenti');
   const giorniMese=new Date(ry,rm,0).getDate();
   // settimana (lun-dom) che contiene l'ultimo giorno con dati del mese, o oggi
   const base=ref===oggi.toISOString().slice(0,7)?oggi:new Date(ry,rm-1,giorniMese);
   const lun=new Date(base);lun.setDate(base.getDate()-((base.getDay()+6)%7));const dom=new Date(lun);dom.setDate(lun.getDate()+6);
   const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
-  const sett=sum(S.mov.filter(m=>m.data>=iso(lun)&&m.data<=iso(dom)).filter(m=>{const c=cls(m);return c.tipo==='Spesa'&&c.categoria!==TR&&c.categoria!==AN&&(scopo(m)==='Personale'||m.conto==='Contanti');}).map(m=>-m.importo));
+  const sett=sum(S.mov.filter(m=>m.data>=iso(lun)&&m.data<=iso(dom)).filter(m=>{const c=cls(m);return c.tipo==='Spesa'&&c.categoria!==TR&&c.categoria!==AN;}).map(m=>-m.importo));
   const prevRef=(()=>{const d=new Date(ry,rm-2,1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');})();
   const mp=S.mov.filter(m=>m.data.startsWith(prevRef));
   const spP=f=>sum(mp.filter(m=>{const c=cls(m);return c.tipo==='Spesa'&&f(m,c);}).map(m=>-m.importo));
-  const persP=spP((m,c)=>c.categoria!==TR&&c.categoria!==AN&&(scopo(m)==='Personale'||m.conto==='Contanti')), abbP=spP((m,c)=>scopo(m)==='Abbonamenti');
+  const persP=spP((m,c)=>c.categoria!==TR&&c.categoria!==AN), abbP=spP((m,c)=>scopo(m)==='Abbonamenti');
   const tile=(l,v,s)=>`<div class="tile"><div class="l">${l}</div><div class="v">${fmt0(v)}</div><div class="s">${s}</div></div>`;
   renderHero(pers,persP,ref);
   document.getElementById('mtiles').innerHTML=
@@ -858,6 +830,7 @@ function renderMese(){
   // avvisi
   const A=[];
   if(!ld) A.push('Carica la busta paga e gli estratti del mese (pulsante "Carica PDF").');
+  {const sc=S.cfg.saldi||{};if(!Object.values(sc).some(x=>x&&x.data&&x.importo!=null&&x.importo!==''))A.push('Imposta i saldi di partenza (Impostazioni → Saldi di partenza): servono per vedere quanto dovresti avere sui conti e il patrimonio.');}
   if(ld){const fm=oggi.getFullYear()+'-'+String(oggi.getMonth()+1).padStart(2,'0')+'-01';if(oggi.getDate()<=10&&ld<fm)A.push(`È iniziato ${MESI[oggi.getMonth()]}: carica la busta paga, l'estratto Revolut e la lista isybank del mese scorso, poi aggiorna il valore degli ETF in Patrimonio.`);}
   if(ld){const gg=Math.round((oggi-new Date(ld))/864e5); if(gg>35) A.push(`L'ultimo movimento caricato è di ${gg} giorni fa: carica l'estratto Revolut più recente.`);}
 
@@ -867,7 +840,7 @@ function renderMese(){
   if(an>0.5) A.push(`Anticipi: ti devono ancora ${fmt(an)} nel ${ry}.`);
   if(tr>100) A.push(`Trasferte: ${fmt(tr)} spesi nel ${ry} non risultano ancora rimborsati in busta (di solito arrivano 1-2 mesi dopo).`);
   const prev=new Date(oggi.getFullYear(),oggi.getMonth()-1,1);if(ld&&oggi.getDate()>=28||ld&&!S.buste.some(b=>b.anno===prev.getFullYear()&&b.mese===prev.getMonth()+1)&&S.buste.length) {const pm=prev.getMonth()+1,py=prev.getFullYear();if(!S.buste.some(b=>b.anno===py&&b.mese===pm))A.push(`Manca la busta paga di ${MESI[pm-1]} ${py}.`);}
-  if(!FH){const lb=S.ultimoBackup?Math.round((oggi-new Date(S.ultimoBackup))/864e5):null; A.push(FS_OK?'I dati sono solo in questo browser: in Impostazioni collega il file su OneDrive.':(lb===null||lb>30?'Fai un backup dei dati (Impostazioni → Scarica backup).':''));}
+  {if(!GH)A.push('I dati sono solo su questo dispositivo: in Impostazioni attiva la sincronizzazione automatica con GitHub.');}
   trend(ref);renderSaldi();renderGoals();
   document.getElementById('alerts').innerHTML=A.filter(Boolean).map(a=>`<li>${esc(a)}</li>`).join('')||'<li class="muted">Tutto in ordine.</li>';
 }
@@ -959,18 +932,7 @@ document.getElementById('invval').onchange=e=>{S.cfg.inv=S.cfg.inv||{};S.cfg.inv
 document.getElementById('invquote').onchange=e=>{S.cfg.inv=S.cfg.inv||{};S.cfg.inv.quotePrima=e.target.value===''?null:+e.target.value;save();renderPat();};
 document.getElementById('invprima').onchange=e=>{S.cfg.inv=S.cfg.inv||{};S.cfg.inv.prima=e.target.value===''?null:+e.target.value;save();renderPat();};
 document.getElementById('ics').onclick=()=>dl('Promemoria_spese.ics',icsText(),'text/calendar');
-document.getElementById('fnew').onclick=fileNew;document.getElementById('fopen').onclick=fileOpen;
-document.getElementById('funlink').onclick=async()=>{FH=null;await idbSet('h',null);msg('File scollegato: i dati restano in questo browser.');syncPill();};
 document.getElementById('sync').onclick=()=>document.querySelector('nav button[data-v=imp]').click();
-if(!FS_OK){
-  document.getElementById('fnew').textContent='Salva dati su OneDrive';document.getElementById('fopen').textContent='Apri dati da OneDrive';document.getElementById('funlink').style.display='none';
-  document.getElementById('fnew').onclick=async()=>{const blob=new Blob([JSON.stringify(S)],{type:'application/json'});const f=new File([blob],'spese-dati.json',{type:'application/json'});
-    if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:'spese-dati.json'});markSynced();return;}catch(e){if(e.name==='AbortError')return;}}
-    dl('spese-dati.json',JSON.stringify(S),'application/json');markSynced();};
-  const inp=document.createElement('input');inp.type='file';inp.accept='.json,application/json';inp.hidden=true;document.body.appendChild(inp);
-  document.getElementById('fopen').onclick=()=>inp.click();
-  inp.onchange=async()=>{try{const d=JSON.parse(await inp.files[0].text());if(!d.mov)throw 0;const n=S.mov.length;S=S.mov.length||S.buste.length?mergeState(S,d):d;if(!S.cfg.cats)S.cfg.cats=CATS0;localStorage.setItem(KEY,JSON.stringify(S));render();msg('Dati caricati da '+inp.files[0].name+(S.mov.length-n>0?`: ${S.mov.length-n} movimenti nuovi.`:'.')+' Ricordati di usare "Salva dati su OneDrive" dopo ogni modifica.');}catch(_){msg('File dati non valido.');}inp.value='';};
-}
 document.getElementById('bk').addEventListener('click',()=>{S.ultimoBackup=new Date().toISOString();save();});
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 function applyTema(p){const d=p==='dark'||(p==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=d?'dark':'light';document.documentElement.dataset.themePref=p;
@@ -978,7 +940,7 @@ function applyTema(p){const d=p==='dark'||(p==='auto'&&matchMedia('(prefers-colo
   if(S.vista==='riep')chart(compute(S.anno).M);if(S.vista==='pat')renderPat();if(S.vista==='mese')renderMese();}
 document.querySelectorAll('#tema button').forEach(b=>b.onclick=()=>{localStorage.setItem('spese_tema',b.dataset.t);applyTema(b.dataset.t);});
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>applyTema(localStorage.getItem('spese_tema')||'auto'));
-render();go('mese');syncPill();if(FS_OK)fileReconnect();applyTema(localStorage.getItem('spese_tema')||'auto');
+render();go('mese');syncPill();applyTema(localStorage.getItem('spese_tema')||'auto');
 document.getElementById('ghgo').onclick=ghConnect;document.getElementById('ghnow').onclick=()=>{ghSync().then(()=>msg(ghErr?'Errore: '+ghErr:'Sincronizzato.'));};
 document.getElementById('ghoff').onclick=()=>{GH=null;localStorage.removeItem(GHK);ghErr=null;ghLast=null;ghStat();syncPill();msg('Sincronizzazione scollegata su questo dispositivo: i dati restano qui.');};
 if(GH){document.getElementById('ghu').value=GH.u;document.getElementById('ghr').value=GH.r;document.getElementById('ghk').placeholder='salvato su questo dispositivo';}
