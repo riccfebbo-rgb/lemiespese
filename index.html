@@ -591,7 +591,7 @@ async function ghRiepilogo(){if(Date.now()-riepAt<10*60e3)return;const txt=JSON.
   try{const g=await fetch(ghUrl('/contents/riepilogo.json')+'?t='+Date.now(),{headers:ghH(),cache:'no-store'});const sha=g.ok?(await g.json()).sha:null;
     const body={message:'Riepilogo',content:b64e(txt)};if(sha)body.sha=sha;const r=await fetch(ghUrl('/contents/riepilogo.json'),{method:'PUT',headers:{...ghH(),'Content-Type':'application/json'},body:JSON.stringify(body)});
     if(r.ok){riepLast=cmp;riepAt=Date.now();}}catch(e){}}
-async function ghSync(){if(!GH)return;if(ghBusy){ghAgain=true;return;}ghBusy=true;syncPill();let changed=false;
+async function ghSync(){if(!GH)return;if(localStorage.getItem('eb_pending'))ebInvia();if(ghBusy){ghAgain=true;return;}ghBusy=true;syncPill();let changed=false;
   try{for(let i=0;i<4;i++){const rem=await ghPull();
       if(rem&&rem.sha!==ghSha){const before=JSON.stringify(S);S=mergeState(S,rem.data);if(!S.cfg.cats)S.cfg.cats=CATS0;cutOld();localStorage.setItem(KEY,JSON.stringify(S));if(JSON.stringify(S)!==before)changed=true;}
       if(rem)ghSha=rem.sha;
@@ -910,10 +910,14 @@ if(/[?&]azione=contanti/.test(location.search))setTimeout(()=>openCash('spesa'),
 {const q=new URLSearchParams(location.search),code=q.get('code'),st=q.get('state'),err=q.get('error');
  if(err&&st){setTimeout(()=>msg('La banca non ha autorizzato il collegamento ('+err+'). Riprova da GitHub → Actions → Collega banca.'),500);history.replaceState(null,'',location.pathname);}
  else if(code&&st&&/^[a-z]+$/.test(st)){history.replaceState(null,'',location.pathname);
-  (async()=>{if(!GH){msg('Per completare il collegamento con la banca apri questo link sul dispositivo dove hai attivato la sincronizzazione.');return;}
-   try{const path='/contents/eb-code-'+st+'.json',g=await fetch(ghUrl(path),{headers:ghH()}),sha=g.ok?(await g.json()).sha:null,body={message:'Codice banca '+st,content:b64e(JSON.stringify({code,state:st,data:new Date().toISOString()}))};if(sha)body.sha=sha;
+  localStorage.setItem('eb_pending',JSON.stringify({code,state:st,data:new Date().toISOString()}));
+  if(!GH)setTimeout(()=>{msg('Banca autorizzata. Per finire, attiva qui la sincronizzazione (Impostazioni → Sincronizzazione automatica, stesso codice di accesso): il collegamento si completa da solo.');go('imp');},400);
+  else ebInvia();}}
+let ebBusy=false;
+async function ebInvia(){const p=JSON.parse(localStorage.getItem('eb_pending')||'null');if(!p||!GH||ebBusy)return;ebBusy=true;
+  try{const st=p.state,path='/contents/eb-code-'+st+'.json',g=await fetch(ghUrl(path),{headers:ghH()}),sha=g.ok?(await g.json()).sha:null,body={message:'Codice banca '+st,content:b64e(JSON.stringify(p))};if(sha)body.sha=sha;
     const r=await fetch(ghUrl(path),{method:'PUT',headers:{...ghH(),'Content-Type':'application/json'},body:JSON.stringify(body)});
-    msg(r.ok?'Banca autorizzata ✓ Fra un paio di minuti GitHub scarica i movimenti.':'Non sono riuscito a salvare il codice della banca ('+r.status+').');}catch(e){msg('Errore di rete durante il collegamento della banca.');}})();}}
+    if(r.ok){localStorage.removeItem('eb_pending');msg('Banca autorizzata ✓ Fra un paio di minuti GitHub scarica i movimenti.');}else msg('Non sono riuscito a salvare il codice della banca ('+r.status+').');}catch(e){}ebBusy=false;}
 function go(v){document.querySelectorAll('.nv').forEach(x=>x.classList.toggle('on',x.dataset.v===v));VIEWS.forEach(([k])=>document.getElementById('v-'+k).classList.toggle('hide',k!==v));
   document.getElementById('ttl').textContent=(VIEWS.find(x=>x[0]===v)||[])[1];
   {const n=new Date();document.getElementById('sub').textContent={mese:'le tue spese di '+MESI[n.getMonth()].toLowerCase(),riep:"com'è andato il "+S.anno,pat:'conti e investimenti',mov:'tutto quello che entra ed esce',imp:'carte, saldi e sincronizzazione'}[v]||'';}document.getElementById('anno').classList.toggle('hide',v==='mese'||v==='imp'||v==='pat');
