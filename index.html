@@ -1111,7 +1111,7 @@ document.getElementById('reset').onclick=()=>{const t=new Date(),y=t.getFullYear
 document.getElementById('wipe').onclick=()=>{if(confirm('Cancellare tutti i movimenti e le buste paga? Le impostazioni restano. Fai prima un backup.')){svuotaPrima('9999-12-31');save();render();}};
 document.getElementById('anno').onchange=()=>render();
 
-window.addEventListener('resize',()=>{chart(compute(S.anno).M);renderMese();});
+{let lw=window.innerWidth,rt;window.addEventListener('resize',()=>{if(Math.abs(window.innerWidth-lw)<2)return;clearTimeout(rt);rt=setTimeout(()=>{lw=window.innerWidth;chart(compute(S.anno).M);renderMese();},200);});}
 if(!S.cfg.cats)S.cfg.cats=CATS0;
 if(!S.cfg.cats.some(c=>c[0]===CASA))S.cfg.cats.push([CASA,0]);
 {const q=document.getElementById('casaq'),k=document.getElementById('casak'),c=S.cfg.casa||{};q.value=c.quota||'';k.value=c.chiave||'';
