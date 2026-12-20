@@ -591,6 +591,16 @@ async function ghRiepilogo(){if(Date.now()-riepAt<10*60e3)return;const txt=JSON.
   try{const g=await fetch(ghUrl('/contents/riepilogo.json')+'?t='+Date.now(),{headers:ghH(),cache:'no-store'});const sha=g.ok?(await g.json()).sha:null;
     const body={message:'Riepilogo',content:b64e(txt)};if(sha)body.sha=sha;const r=await fetch(ghUrl('/contents/riepilogo.json'),{method:'PUT',headers:{...ghH(),'Content-Type':'application/json'},body:JSON.stringify(body)});
     if(r.ok){riepLast=cmp;riepAt=Date.now();}}catch(e){}}
+// movimenti scaricati dalle banche (GitHub Actions + Enable Banking): banca/movimenti.json
+let bancaEtag=localStorage.getItem('spese_banca_etag')||'';
+function isDupe(m,x){return x.conto===m.conto&&Math.abs(x.importo-m.importo)<0.005&&Math.abs(Date.parse(x.data)-Date.parse(m.data))<=2*864e5;}
+async function ghBanca(){try{const r=await fetch(ghUrl('/contents/banca/movimenti.json'),{headers:{...ghH('application/vnd.github.raw+json'),...(bancaEtag?{'If-None-Match':bancaEtag}:{})},cache:'no-store'});
+  if(r.status===304||!r.ok)return false;bancaEtag=r.headers.get('ETag')||'';const j=await r.json();
+  S.saldiBanca=j.saldi||{};let n=0;const ids=new Set(S.mov.map(m=>m.id)),del=new Set(S.eliminati||[]),d0=INIZIO();
+  for(const m of j.movimenti||[]){if(!m.data||m.data<d0||ids.has(m.id)||del.has(m.id))continue;
+    if(S.mov.some(x=>x.fonte!=='banca'&&!x.manuale&&isDupe(m,x)))continue;
+    S.mov.push(m);ids.add(m.id);n++;}
+  if(n){S.mov.sort((a,b)=>a.data<b.data?-1:1);}save();localStorage.setItem('spese_banca_etag',bancaEtag);if(n)msg(n===1?'1 movimento nuovo dalla banca.':n+' movimenti nuovi dalla banca.');return true;}catch(e){return false;}}
 async function ghSync(){if(!GH)return;if(localStorage.getItem('eb_pending'))ebInvia();if(ghBusy){ghAgain=true;return;}ghBusy=true;syncPill();let changed=false;
   try{for(let i=0;i<4;i++){const rem=await ghPull();
       if(rem&&rem.sha!==ghSha){const before=JSON.stringify(S);S=mergeState(S,rem.data);if(!S.cfg.cats)S.cfg.cats=CATS0;cutOld();localStorage.setItem(KEY,JSON.stringify(S));if(JSON.stringify(S)!==before)changed=true;}
@@ -600,6 +610,7 @@ async function ghSync(){if(!GH)return;if(localStorage.getItem('eb_pending'))ebIn
     ghLast=new Date();ghErr=null;}
   catch(e){ghErr=e.message||'errore di rete';}
   if(GH&&await ghPrezzo())changed=true;
+  if(GH&&!ghErr&&await ghBanca())changed=true;
   if(GH&&!ghErr)ghRiepilogo();
   ghBusy=false;syncPill();ghStat();if(changed)render();
   if(ghAgain){ghAgain=false;setTimeout(ghSync,300);}}
@@ -647,7 +658,8 @@ function quoteCasaIds(){const q=S.cfg.casa&&+S.cfg.casa.quota;const k=q+'|'+S.mo
     isy.forEach(m=>{if(!used.has(m.id))ids.add(m.id);});}
   _qc={k,ids};return ids;}
 function isQuotaCasa(m){return m.conto==='isybank'&&quoteCasaIds().has(m.id);}
-function cls(m){ if(!m.manTipo&&!m.manCat&&isQuotaCasa(m))return {tipo:'Spesa',categoria:CASA};
+function cls(m){ if(!m.manTipo&&!m.manCat&&m.conto==='Revolut cointestato'){const c=classify({...m,conto:'Revolut'},S.cfg);return m.importo<0&&c.tipo!=='Giroconto'?{tipo:'Casa comune',categoria:c.categoria}:{tipo:'Giroconto',categoria:''};}
+  if(!m.manTipo&&!m.manCat&&isQuotaCasa(m))return {tipo:'Spesa',categoria:CASA};
   if(!m.manTipo&&!m.manCat&&m.conto==='isybank'&&/Versamento contanti/.test(m.desc))return {tipo:'Giroconto',categoria:''};
   if(!m.manTipo&&!m.manCat&&isPrelievo(m))return {tipo:'Giroconto',categoria:''}; if(m.manTipo||m.manCat){const c=classify(m,S.cfg);return {tipo:m.manTipo||c.tipo,categoria:m.manCat??c.categoria};} return classify(m,S.cfg);}
 function scopo(m){return m.carta?(S.cfg.carte[m.carta]||('Carta '+m.carta)):'Nessuna';}
@@ -663,7 +675,7 @@ async function handleFiles(files){const out=[],bad=[],note=t=>out.push(t),n0=[S.
       const L=await readPdf(new Uint8Array(await f.arrayBuffer())); const k=detect(L);
       if(k==='busta'){const b=parseBusta(L);S.eliminati=(S.eliminati||[]).filter(x=>x!=='busta|'+b.anno+'-'+b.mese);S.buste=S.buste.filter(x=>!(x.anno===b.anno&&x.mese===b.mese));S.buste.push(b);note(`${f.name}: busta paga di ${MESI[b.mese-1]} ${b.anno} caricata (netto ${fmt(b.netto)}).`);}
       else if(k==='revolut'||k==='isy'){const tx=k==='revolut'?parseRevolut(L):parseIsy(L);const ids=new Set(S.mov.map(m=>m.id));let n=0;
-        let old=0;for(const t of tx){if(t.data<INIZIO()){old++;continue;}if(ids.has(t.id))continue;S.mov.push(t);n++;}
+        let old=0;for(const t of tx){if(t.data<INIZIO()){old++;continue;}if(ids.has(t.id)||S.mov.some(x=>x.fonte==='banca'&&isDupe(t,x)))continue;S.mov.push(t);n++;}
         note(`${f.name}: ${tx.length} movimenti letti, ${n} nuovi${tx.length-n-old?`, ${tx.length-n-old} già presenti`:''}${old?`, ${old} prima del ${INIZIO().split('-').reverse().join('/')} ignorati`:''}.`);}
       else if(k==='tr'){const ops=parseTR(L);S.etf=S.etf||[];const ids=new Set(S.etf.map(e=>e.id));let n=0;
         for(const o of ops){if(ids.has(o.id))continue;S.etf.push(o);n++;}
@@ -767,7 +779,7 @@ function saldiCalcolati(){
 function renderSaldi(){
   const R=saldiCalcolati(),re=S.reali||{};
   const rows=R.map(r=>{if(r.calc==null)return `<tr><td>${r.l}</td><td colspan="3" class="muted">imposta il saldo di partenza in Impostazioni</td></tr>`;
-    const real=re[r.k]!=null&&re[r.k]!==''?+re[r.k]:null,diff=real!=null?real-r.calc:null;
+    const sb=(S.saldiBanca||{})[r.k],real=re[r.k]!=null&&re[r.k]!==''?+re[r.k]:(sb?+sb.importo:null),diff=real!=null?real-r.calc:null;
     return `<tr><td>${r.l}<div class="muted">al ${r.last.split('-').reverse().join('/')}${r.estr!=null?` · estratto Revolut: ${fmt(r.estr)}`:''}</div></td><td class="hl">${fmt(r.calc)}</td><td><input type="number" step="0.01" data-reale="${r.k}" value="${real??''}" placeholder="saldo reale" style="width:110px"></td><td class="${diff==null?'':(Math.abs(diff)<1?'pos':'neg')}">${diff==null?'':(Math.abs(diff)<1?'✓ torna':fmt(diff))}</td></tr>`;});
   const tot=R.filter(r=>r.calc!=null);
   document.getElementById('tsaldi').innerHTML='<tr><th>Conto</th><th>Dovresti avere</th><th>Hai davvero</th><th>Differenza</th></tr>'+rows.join('')+(tot.length>1?`<tr class="tot"><td>Totale</td><td>${fmt(sum(tot.map(r=>r.calc)))}</td><td></td><td></td></tr>`:'');
