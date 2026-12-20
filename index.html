@@ -193,6 +193,7 @@ svg .bar{transform-box:fill-box;transform-origin:50% 100%;animation:grow .7s var
 .comp .tr b{display:block;height:100%;border-radius:999px;transform-origin:left;animation:growx .9s var(--spring) both}
 .stack{display:flex;height:14px;border-radius:999px;overflow:hidden;gap:2px;margin:2px 0 16px}.stack b{display:block;height:100%;transform-origin:left;animation:growx .9s var(--spring) both}
 @media (prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
+.pill-live{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:1px 7px;border-radius:999px;background:color-mix(in oklab,var(--acc) 18%,transparent);color:var(--acc);margin:0 4px}
 </style>
 </head>
 <body><svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="gp1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:color-mix(in oklab,var(--p1) 62%,white)"/><stop offset="1" style="stop-color:var(--p1)"/></linearGradient><linearGradient id="hp1" x1="0" y1="0" x2="1" y2="0"><stop offset="0" style="stop-color:var(--p1)"/><stop offset="1" style="stop-color:color-mix(in oklab,var(--p1) 62%,white)"/></linearGradient><linearGradient id="gp2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:color-mix(in oklab,var(--p2) 62%,white)"/><stop offset="1" style="stop-color:var(--p2)"/></linearGradient><linearGradient id="hp2" x1="0" y1="0" x2="1" y2="0"><stop offset="0" style="stop-color:var(--p2)"/><stop offset="1" style="stop-color:color-mix(in oklab,var(--p2) 62%,white)"/></linearGradient><linearGradient id="gp3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:color-mix(in oklab,var(--p3) 62%,white)"/><stop offset="1" style="stop-color:var(--p3)"/></linearGradient><linearGradient id="hp3" x1="0" y1="0" x2="1" y2="0"><stop offset="0" style="stop-color:var(--p3)"/><stop offset="1" style="stop-color:color-mix(in oklab,var(--p3) 62%,white)"/></linearGradient><linearGradient id="gp4" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:color-mix(in oklab,var(--p4) 62%,white)"/><stop offset="1" style="stop-color:var(--p4)"/></linearGradient><linearGradient id="hp4" x1="0" y1="0" x2="1" y2="0"><stop offset="0" style="stop-color:var(--p4)"/><stop offset="1" style="stop-color:color-mix(in oklab,var(--p4) 62%,white)"/></linearGradient><linearGradient id="gp5" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:color-mix(in oklab,var(--p5) 62%,white)"/><stop offset="1" style="stop-color:var(--p5)"/></linearGradient><linearGradient id="hp5" x1="0" y1="0" x2="1" y2="0"><stop offset="0" style="stop-color:var(--p5)"/><stop offset="1" style="stop-color:color-mix(in oklab,var(--p5) 62%,white)"/></linearGradient><linearGradient id="ginc" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:color-mix(in oklab,var(--inc) 62%,white)"/><stop offset="1" style="stop-color:var(--inc)"/></linearGradient><linearGradient id="hinc" x1="0" y1="0" x2="1" y2="0"><stop offset="0" style="stop-color:var(--inc)"/><stop offset="1" style="stop-color:color-mix(in oklab,var(--inc) 62%,white)"/></linearGradient><linearGradient id="gexp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:color-mix(in oklab,var(--exp) 62%,white)"/><stop offset="1" style="stop-color:var(--exp)"/></linearGradient><linearGradient id="hexp" x1="0" y1="0" x2="1" y2="0"><stop offset="0" style="stop-color:var(--exp)"/><stop offset="1" style="stop-color:color-mix(in oklab,var(--exp) 62%,white)"/></linearGradient><linearGradient id="gs2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:color-mix(in oklab,var(--s2) 62%,white)"/><stop offset="1" style="stop-color:var(--s2)"/></linearGradient><linearGradient id="gmf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:color-mix(in oklab,var(--mf) 62%,white)"/><stop offset="1" style="stop-color:var(--mf)"/></linearGradient></defs></svg>
@@ -248,7 +249,7 @@ svg .bar{transform-box:fill-box;transform-origin:50% 100%;animation:grow .7s var
   <div class="grid2">
     <div class="card set"><h2>Investimenti ETF (Trade Republic)</h2>
       <table id="tinv"></table>
-      <h2 style="margin-top:16px">Valore automatico</h2><p class="muted">Carica con "Carica PDF" le conferme di acquisto del PAC di Trade Republic (app → Profilo → Documenti). Il valore si calcola da solo: quote possedute × prezzo dell'ultimo acquisto.</p>
+      <h2 style="margin-top:16px">Valore automatico</h2><p class="muted">Carica con "Carica PDF" le conferme di acquisto del PAC di Trade Republic (app → Profilo → Documenti). Il valore si calcola da solo: quote possedute × prezzo attuale dell'ETF, aggiornato ogni ora nei giorni di Borsa dal tuo repository privato (file prezzo.json). Se il prezzo attuale non è disponibile usa quello dell'ultimo acquisto.</p>
       <table><tr><td>Quote possedute prima dei PDF caricati</td><td><input type="number" step="0.000001" id="invquote"></td></tr><tr><td>Versato prima di usare il programma (€)</td><td><input type="number" step="0.01" id="invprima"></td></tr><tr><td>Valore esatto di oggi (facoltativo, €)</td><td><input type="number" step="0.01" id="invval"></td></tr></table>
       <p class="muted">Il valore esatto che scrivi vale fino al prossimo PDF di acquisto più recente.</p>
     </div>
@@ -570,6 +571,12 @@ async function ghPush(sha){const body={message:'Aggiornamento dati '+new Date().
   const r=await fetch(ghUrl('/contents/spese-dati.json'),{method:'PUT',headers:{...ghH(),'Content-Type':'application/json'},body:JSON.stringify(body)});
   if(r.status===409||r.status===422)return false;if(!r.ok)throw new Error(r.status===403||r.status===404?'il codice non ha il permesso di scrivere nel repository':'salvataggio '+r.status);
   const j=await r.json();ghSha=j.content.sha;return true;}
+// prezzo ETF aggiornato da GitHub Actions nel repository privato (file prezzo.json)
+const LPKEY='spese_prezzo_live';
+function livePrice(){try{return JSON.parse(localStorage.getItem(LPKEY))}catch(e){return null}}
+async function ghPrezzo(){try{const r=await fetch(ghUrl('/contents/prezzo.json')+'?t='+Date.now(),{headers:ghH('application/vnd.github.raw+json'),cache:'no-store'});if(!r.ok)return false;
+  const j=await r.json();if(!(+j.prezzo>0)||!j.data)return false;const old=localStorage.getItem(LPKEY),nw=JSON.stringify({prezzo:+j.prezzo,data:j.data,ora:j.ora||'',fonte:j.fonte||''});
+  if(old!==nw){localStorage.setItem(LPKEY,nw);return true;}}catch(e){}return false;}
 async function ghSync(){if(!GH)return;if(ghBusy){ghAgain=true;return;}ghBusy=true;syncPill();let changed=false;
   try{for(let i=0;i<4;i++){const rem=await ghPull();
       if(rem&&rem.sha!==ghSha){const before=JSON.stringify(S);S=mergeState(S,rem.data);if(!S.cfg.cats)S.cfg.cats=CATS0;cutOld();localStorage.setItem(KEY,JSON.stringify(S));if(JSON.stringify(S)!==before)changed=true;}
@@ -578,6 +585,7 @@ async function ghSync(){if(!GH)return;if(ghBusy){ghAgain=true;return;}ghBusy=tru
       if(await ghPush(rem?rem.sha:null))break;}
     ghLast=new Date();ghErr=null;}
   catch(e){ghErr=e.message||'errore di rete';}
+  if(GH&&await ghPrezzo())changed=true;
   ghBusy=false;syncPill();ghStat();if(changed)render();
   if(ghAgain){ghAgain=false;setTimeout(ghSync,300);}}
 function ghSchedule(){if(!GH)return;clearTimeout(ghTimer);ghTimer=setTimeout(ghSync,1200);}
@@ -806,8 +814,11 @@ function invStats(){const inv=S.mov.filter(m=>cls(m).tipo==='Investimento');cons
   const man=c.valore!=null&&c.valore!==''?+c.valore:null;
   let valore=null,dataValore=null,fonte=null;
   if(man!=null&&(!last||(c.dataValore||'')>=last.data)){valore=man;dataValore=c.dataValore;fonte='manuale';}
-  else if(last&&quote>0){valore=Math.round(quote*last.prezzo*100)/100;dataValore=last.data;fonte='auto';}
-  return {inv,versato:versatoE!=null?Math.max(versatoE,versato):versato,valore,dataValore,fonte,quote,last,E};}
+  else if(last&&quote>0){const lp=livePrice();
+    if(lp&&lp.data>=last.data){valore=Math.round(quote*lp.prezzo*100)/100;dataValore=lp.data;fonte='live';}
+    else{valore=Math.round(quote*last.prezzo*100)/100;dataValore=last.data;fonte='auto';}}
+  if(man!=null&&fonte==='live'&&(c.dataValore||'')>=dataValore){valore=man;dataValore=c.dataValore;fonte='manuale';}
+  return {live:fonte==='live'?livePrice():null,inv,versato:versatoE!=null?Math.max(versatoE,versato):versato,valore,dataValore,fonte,quote,last,E};}
 function altriInv(){return (S.cfg.altriInv||[]).filter(a=>a&&a.valore!=null&&a.valore!=='');}
 function altriTot(){return sum(altriInv().map(a=>+a.valore));}
 // valore degli ETF a fine mese: quote possedute × prezzo dell'ultimo acquisto fino a quella data; per l'ultimo mese il valore attuale
@@ -836,9 +847,9 @@ function renderPat(){
   document.getElementById('ptiles').innerHTML=tile('Patrimonio totale',conti+valInv+AT,R.length?'conti + investimenti':'imposta i saldi di partenza in Impostazioni')+
     tile('Conti e contanti',conti,(R.map(r=>`<span class="it">${esc(r.l.replace('Conto ','').replace(' isybank',''))} ${fmt0(r.calc)}</span>`).join('')+(tasca>0.5?`<span class="it">Contanti ${fmt0(tasca)}</span>`:''))||'—')+
     (AL.length?tile('Altri investimenti',AT,AL.map(a=>`<span class="it">${esc(a.nome||'Senza nome')} ${fmt0(+a.valore)}</span>`).join('')):'')+
-    tile('ETF Trade Republic',valInv,(I.valore!=null?(I.fonte==='auto'?`${I.quote.toLocaleString('it-IT',{maximumFractionDigits:4})} quote al prezzo del ${I.dataValore.split('-').reverse().join('/')}`:`valore inserito${I.dataValore?' il '+I.dataValore.split('-').reverse().join('/'):''}`):'carica un PDF di acquisto Trade Republic'))+
+    tile('ETF Trade Republic',valInv,(I.valore!=null?(I.fonte==='auto'||I.fonte==='live'?`${I.quote.toLocaleString('it-IT',{maximumFractionDigits:4})} quote al prezzo ${I.fonte==='live'?'di mercato del':'del'} ${I.dataValore.split('-').reverse().join('/')}`:`valore inserito${I.dataValore?' il '+I.dataValore.split('-').reverse().join('/'):''}`):'carica un PDF di acquisto Trade Republic'))+
     `<div class="tile"><div class="l">Guadagno sugli ETF</div><div class="v ${gain==null?'':gain<0?'neg':'pos'}" style="background:none">${gain==null?'—':(gain>=0?'+':'')+fmt0(gain)}</div><div class="s">${gain==null?'carica un PDF di acquisto Trade Republic':`${I.versato?((gain/I.versato*100).toFixed(1)+'%'):''} su ${fmt0(I.versato)} versati`}</div></div>`;
-  document.getElementById('tinv').innerHTML=`<tr><td>Totale versato</td><td class="hl">${fmt(I.versato)}</td></tr><tr><td>Quote possedute</td><td>${I.quote?I.quote.toLocaleString('it-IT',{maximumFractionDigits:6}):'—'}</td></tr><tr><td>Ultimo prezzo</td><td>${I.last?fmt(I.last.prezzo)+' ('+I.last.data.split('-').reverse().join('/')+')':'—'}</td></tr><tr><td>Valore attuale${I.fonte==='manuale'?' (inserito)':I.fonte==='auto'?' (calcolato)':''}</td><td>${I.valore!=null?fmt(I.valore):'—'}</td></tr><tr class="tot"><td>Guadagno / perdita</td><td class="${gain==null?'':gain<0?'neg':'pos'}">${gain==null?'—':fmt(gain)}</td></tr>`;
+  document.getElementById('tinv').innerHTML=`<tr><td>Totale versato</td><td class="hl">${fmt(I.versato)}</td></tr><tr><td>Quote possedute</td><td>${I.quote?I.quote.toLocaleString('it-IT',{maximumFractionDigits:6}):'—'}</td></tr><tr><td>Ultimo prezzo</td><td>${I.live?fmt(I.live.prezzo)+' <span class="pill-live">live</span> '+I.live.data.split('-').reverse().join('/')+(I.live.ora?' '+I.live.ora:''):I.last?fmt(I.last.prezzo)+' ('+I.last.data.split('-').reverse().join('/')+', prezzo di acquisto)':'—'}</td></tr><tr><td>Valore attuale${I.fonte==='manuale'?' (inserito)':I.fonte==='auto'?' (calcolato)':I.fonte==='live'?' (prezzo di mercato)':''}</td><td>${I.valore!=null?fmt(I.valore):'—'}</td></tr><tr class="tot"><td>Guadagno / perdita</td><td class="${gain==null?'':gain<0?'neg':'pos'}">${gain==null?'—':fmt(gain)}</td></tr>`;
   const c=S.cfg.inv||{};document.getElementById('invval').value=c.valore??'';document.getElementById('invprima').value=c.prima??'';document.getElementById('invquote').value=c.quotePrima??'';
   document.getElementById('taltri').innerHTML='<tr><th>Nome</th><th>Valore attuale (€)</th><th>Aggiornato il</th><th></th></tr>'+(S.cfg.altriInv||[]).map((a,i)=>`<tr><td><input data-alt="${i}" data-f="nome" value="${esc(a.nome||'')}" placeholder="es. Moneyfarm"></td><td><input data-alt="${i}" data-f="valore" type="number" step="0.01" value="${a.valore??''}"></td><td>${a.data?a.data.split('-').reverse().join('/'):'—'}</td><td><button class="g" data-altdel="${i}">✕</button></td></tr>`).join('')+((S.cfg.altriInv||[]).length?'':'<tr><td colspan="4" class="muted">Nessuno. Aggiungi per esempio Moneyfarm.</td></tr>');
   document.getElementById('tinve').innerHTML=I.E.length?'<tr><th>Data</th><th>ETF</th><th>Quote</th><th>Prezzo</th><th>Importo</th></tr>'+I.E.slice().reverse().map(e=>`<tr><td>${e.data.split('-').reverse().join('/')}</td><td>${esc(e.nome)}</td><td>${e.quote.toLocaleString('it-IT',{maximumFractionDigits:6})}</td><td>${fmt(e.prezzo)}</td><td>${fmt(e.importo)}</td></tr>`).join(''):'<tr><td class="muted">Nessun PDF di acquisto caricato.</td></tr>';
@@ -936,8 +947,8 @@ function renderMese(){
 
   const rate=mm.filter(m=>cls(m).categoria==="Pagamenti a rate (Klarna, PayPal…)");if(rate.length)A.push(`Questo mese hai pagato ${rate.length===1?'1 rata':rate.length+' rate'} di acquisti a rate (Klarna/Scalapay/PayPal) per ${fmt(-sum(rate.map(m=>m.importo)))}. Se il mese prossimo non ce ne sono, questo avviso sparisce da solo.`);
   const allY=compute(ry).M, an=sum(allY.map(m=>m.an))-sum(allY.map(m=>m.rimbA)), tr=sum(allY.map(m=>m.tr))-sum(allY.map(m=>m.rimbT));
-  if(an>0.5) A.push(`Anticipi: ti devono ancora ${fmt(an)} nel ${ry}.`);
-  {const ct=contantiInTasca();if(ct<-0.5)A.push({html:`Hai versato su isybank ${esc(fmt(-ct))} in contanti che non risultano registrati. Da dove arrivano? <button class="g" data-ctfix="${(-ct).toFixed(2)}" style="margin-left:6px">Registra</button>`});}
+  if(an>0.5) A.push({html:`Anticipi: ti devono ancora ${esc(fmt(an))} nel ${ry}. <button class="g" data-vedian style="margin-left:6px">Vedi quali</button>`});
+  {const ct=contantiInTasca();if(ct<-0.5)A.push({html:`Hai versato su isybank ${esc(fmt(-ct))} in contanti, ma il programma non sa da dove arrivano. Erano contanti che avevi già prima del ${INIZIO().split('-').reverse().join('/')}, oppure te li ha dati qualcuno? <span style="display:inline-flex;gap:6px;margin-left:6px"><button class="g" data-ctgia="${(-ct).toFixed(2)}">Li avevo già</button><button class="g" data-ctfix="${(-ct).toFixed(2)}">Me li hanno dati</button></span>`});}
   if(tr>100) A.push(`Trasferte: ${fmt(tr)} spesi nel ${ry} non risultano ancora rimborsati in busta (di solito arrivano 1-2 mesi dopo).`);
   const prev=new Date(oggi.getFullYear(),oggi.getMonth()-1,1);if(ld&&oggi.getDate()>=28||ld&&!S.buste.some(b=>b.anno===prev.getFullYear()&&b.mese===prev.getMonth()+1)&&S.buste.length) {const pm=prev.getMonth()+1,py=prev.getFullYear();if(!S.buste.some(b=>b.anno===py&&b.mese===pm))A.push(`Manca la busta paga di ${MESI[pm-1]} ${py}.`);}
   {if(!GH)A.push('I dati sono solo su questo dispositivo: in Impostazioni attiva la sincronizzazione automatica con GitHub.');}
@@ -988,7 +999,9 @@ document.getElementById('mdlg').addEventListener('close',()=>{const v=document.g
   else return; save();render();});
 ['fm','fc','ft','fk'].forEach(id=>document.getElementById(id).onchange=()=>renderMov(S.anno));document.getElementById('fq').oninput=()=>renderMov(S.anno);
 let cMode='spesa';
-document.getElementById('alerts').addEventListener('click',e=>{const b=e.target.closest('[data-ctfix]');if(b)openCash('ricevuto',+b.dataset.ctfix);});
+document.getElementById('alerts').addEventListener('click',e=>{const b=e.target.closest('[data-ctfix]');if(b)openCash('ricevuto',+b.dataset.ctfix);
+  const g=e.target.closest('[data-ctgia]');if(g){S.cfg.contantiIniziali=Math.round(((+S.cfg.contantiIniziali||0)+(+g.dataset.ctgia))*100)/100;save();render();msg('Segnato: avevi già '+fmt(+g.dataset.ctgia)+' in contanti.');}
+  if(e.target.closest('[data-vedian]')){go('mov');const fc=document.getElementById('fc');fc.value=AN;if(fc.value!==AN){const o=document.createElement('option');o.textContent=AN;fc.appendChild(o);fc.value=AN;}document.getElementById('fm').value='';renderMov(S.anno);}});
 function setCMode(m){cMode=m;document.querySelectorAll('#cmode button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===m?'true':'false'));document.getElementById('cspesa').style.display=m==='spesa'?'':'none';document.getElementById('cric').style.display=m==='spesa'?'none':'';}
 document.getElementById('cmode').addEventListener('click',e=>{const b=e.target.closest('button[data-m]');if(b)setCMode(b.dataset.m);});
 function openCash(mode,pre){const n=new Date();document.getElementById('cd').value=n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0')+'-'+String(n.getDate()).padStart(2,'0');
@@ -1004,7 +1017,7 @@ document.getElementById('dlg').addEventListener('close',()=>{const dl=document.g
     if(g)S.mov.push({id:base+'g',data:dt,desc:'Contanti da '+chi,importo:g,conto:'Contanti',carta:null,rif:'',contro:'',manuale:true,manTipo:'Entrata extra',manCat:'Regalo ricevuto'});}
   S.mov.sort((a,b)=>a.data<b.data?-1:1);save();render();});
 // contanti in tasca = contanti registrati (entrate - spese) - versati su isybank
-function contantiInTasca(fino){let v=0;for(const m of S.mov){if(fino&&m.data>fino)continue;if(m.conto==='Contanti')v+=m.importo;else if(m.conto==='isybank'&&/Versamento contanti/.test(m.desc))v-=m.importo;else if(isPrelievo(m))v-=m.importo;}return v;}
+function contantiInTasca(fino){let v=+(S.cfg.contantiIniziali||0);for(const m of S.mov){if(fino&&m.data>fino)continue;if(m.conto==='Contanti')v+=m.importo;else if(m.conto==='isybank'&&/Versamento contanti/.test(m.desc))v-=m.importo;else if(isPrelievo(m))v-=m.importo;}return v;}
 function renderSet(){
   document.getElementById('scarte').innerHTML='<tr><th>Ultime 4 cifre</th><th>Scopo</th><th></th></tr>'+Object.entries(S.cfg.carte).map(([k,v])=>`<tr><td>${esc(k)}</td><td><select data-card="${esc(k)}">${['Personale','Trasferte','Anticipi','Abbonamenti','Casa','Altro'].map(o=>`<option ${o===v?'selected':''}>${o}</option>`).join('')}</select></td><td><button class="g" data-rmcard="${esc(k)}">✕</button></td></tr>`).join('');
 
