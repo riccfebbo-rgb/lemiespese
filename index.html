@@ -824,16 +824,17 @@ function patrimonioMese(){ // saldi a fine mese da saldi di partenza
   let d=new Date(+start.slice(0,4),+start.slice(5,7)-1,1);
   while(true){const ym=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');if(ym>end.slice(0,7))break;
     const me=ym+'-31';let conti=0;
-    for(const k of keys){const s0=sc[k];let v=+s0.importo;for(const m of S.mov){if(m.data<=s0.data||m.data>me)continue;if(k==='salvadanaio'){if(m.conto==='isybank'&&m.desc==='Salvadanaio')v-=m.importo;}else if(m.conto===k)v+=m.importo;}conti+=v;}
+    for(const k of keys){const s0=sc[k];let v=+s0.importo;for(const m of S.mov){if(m.data<=s0.data||m.data>me)continue;if(k==='salvadanaio'){if(m.conto==='isybank'&&m.desc==='Salvadanaio')v-=m.importo;}else if(m.conto===k&&!(m.carta&&(S.cfg.carte||{})[m.carta]==='Casa'))v+=m.importo;}conti+=v;}
+    conti+=Math.max(0,contantiInTasca(me));
     const etf=valoreInvAl(me,ym===end.slice(0,7)),alt=altriInv().map(a=>+a.valore);
     out.push({ym,conti,etf,alt,inv:etf+sum(alt)});d=new Date(d.getFullYear(),d.getMonth()+1,1);}
   return out;}
 function renderPat(){
-  const I=invStats(),R=saldiCalcolati().filter(r=>r.calc!=null),conti=sum(R.map(r=>r.calc)),valInv=I.valore??I.versato,gain=I.valore!=null?I.valore-I.versato:null;
+  const I=invStats(),R=saldiCalcolati().filter(r=>r.calc!=null),tasca=Math.max(0,contantiInTasca()),conti=sum(R.map(r=>r.calc))+tasca,valInv=I.valore??I.versato,gain=I.valore!=null?I.valore-I.versato:null;
   const tile=(l,v,s)=>`<div class="tile"><div class="l">${l}</div><div class="v">${fmt0(v)}</div><div class="s">${s}</div></div>`;
   const AT=altriTot(),AL=altriInv();
   document.getElementById('ptiles').innerHTML=tile('Patrimonio totale',conti+valInv+AT,R.length?'conti + investimenti':'imposta i saldi di partenza in Impostazioni')+
-    tile('Sui conti',conti,R.map(r=>`<span class="it">${esc(r.l.replace('Conto ','').replace(' isybank',''))} ${fmt0(r.calc)}</span>`).join('')||'—')+
+    tile('Conti e contanti',conti,(R.map(r=>`<span class="it">${esc(r.l.replace('Conto ','').replace(' isybank',''))} ${fmt0(r.calc)}</span>`).join('')+(tasca>0.5?`<span class="it">Contanti ${fmt0(tasca)}</span>`:''))||'—')+
     (AL.length?tile('Altri investimenti',AT,AL.map(a=>`<span class="it">${esc(a.nome||'Senza nome')} ${fmt0(+a.valore)}</span>`).join('')):'')+
     tile('ETF Trade Republic',valInv,(I.valore!=null?(I.fonte==='auto'?`${I.quote.toLocaleString('it-IT',{maximumFractionDigits:4})} quote al prezzo del ${I.dataValore.split('-').reverse().join('/')}`:`valore inserito${I.dataValore?' il '+I.dataValore.split('-').reverse().join('/'):''}`):'carica un PDF di acquisto Trade Republic'))+
     `<div class="tile"><div class="l">Guadagno sugli ETF</div><div class="v ${gain==null?'':gain<0?'neg':'pos'}" style="background:none">${gain==null?'—':(gain>=0?'+':'')+fmt0(gain)}</div><div class="s">${gain==null?'carica un PDF di acquisto Trade Republic':`${I.versato?((gain/I.versato*100).toFixed(1)+'%'):''} su ${fmt0(I.versato)} versati`}</div></div>`;
@@ -847,10 +848,10 @@ function renderPat(){
   // grafico
   const P=patrimonioMese().slice(-12),svg=document.getElementById('pchart');
   document.getElementById('pnote').textContent=P.length?'Conti calcolati dai saldi di partenza più i movimenti caricati. Investimenti: quote possedute al prezzo dell\'ultimo acquisto di quel mese (per il mese in corso, il valore attuale).':'Per vedere il grafico imposta i saldi di partenza in Impostazioni.';
-  {const AL=altriInv();document.getElementById('plegend').innerHTML=`<span><i style="background:var(--p1)"></i>Conti (isybank, Salvadanaio, Revolut)</span><span><i style="background:var(--p2)"></i>ETF Trade Republic</span>`+AL.map((a,j)=>`<span><i style="background:var(--${invCol(a.nome,j)})"></i>${esc(a.nome||'Altro')}</span>`).join('');}
+  {const AL=altriInv();document.getElementById('plegend').innerHTML=`<span><i style="background:var(--p1)"></i>Conti e contanti</span><span><i style="background:var(--p2)"></i>ETF Trade Republic</span>`+AL.map((a,j)=>`<span><i style="background:var(--${invCol(a.nome,j)})"></i>${esc(a.nome||'Altro')}</span>`).join('');}
   {const last=P[P.length-1],AL=altriInv(),el=document.getElementById('pcomp');
    if(!last){el.innerHTML='<p class="muted">Imposta i saldi di partenza per vedere com\'è diviso il tuo patrimonio.</p>';}
-   else{const R=[['Conti (isybank, Salvadanaio, Revolut)',Math.max(0,last.conti),'p1'],['ETF Trade Republic',last.etf,'p2'],...last.alt.map((v,j)=>[AL[j]&&AL[j].nome||'Altro',v,invCol(AL[j]&&AL[j].nome,j)])].filter(r=>r[1]>0),T=R.reduce((a,r)=>a+r[1],0)||1,MX=Math.max(...R.map(r=>r[1]));
+   else{const R=[['Conti e contanti',Math.max(0,last.conti),'p1'],['ETF Trade Republic',last.etf,'p2'],...last.alt.map((v,j)=>[AL[j]&&AL[j].nome||'Altro',v,invCol(AL[j]&&AL[j].nome,j)])].filter(r=>r[1]>0),T=R.reduce((a,r)=>a+r[1],0)||1,MX=Math.max(...R.map(r=>r[1]));
     el.innerHTML=`<div class="stack">${R.map((r,j)=>`<b style="flex:${Math.max(r[1]/T,.03)};background:linear-gradient(90deg,var(--${r[2]}),color-mix(in oklab,var(--${r[2]}) 62%,white));animation-delay:${j*80}ms"></b>`).join('')}</div><div class="comp">${R.map((r,j)=>`<div class="row"><span class="nm"><i style="background:var(--${r[2]})"></i>${esc(r[0])}</span><span class="am">${fmt(r[1])}<small>${(r[1]/T*100).toLocaleString('it-IT',{maximumFractionDigits:1})}%</small></span><div class="tr"><b style="width:${Math.max(r[1]/MX*100,2)}%;background:linear-gradient(90deg,var(--${r[2]}),color-mix(in oklab,var(--${r[2]}) 62%,white));animation-delay:${j*80}ms"></b></div></div>`).join('')}</div>`;}}
   if(!P.length){svg.innerHTML='';return;}
   const W=svg.clientWidth||900,H=240,pl=64,pb=24,pt=10,iw=W-pl-10,ih=H-pb-pt,n=P.length;
@@ -1003,7 +1004,7 @@ document.getElementById('dlg').addEventListener('close',()=>{const dl=document.g
     if(g)S.mov.push({id:base+'g',data:dt,desc:'Contanti da '+chi,importo:g,conto:'Contanti',carta:null,rif:'',contro:'',manuale:true,manTipo:'Entrata extra',manCat:'Regalo ricevuto'});}
   S.mov.sort((a,b)=>a.data<b.data?-1:1);save();render();});
 // contanti in tasca = contanti registrati (entrate - spese) - versati su isybank
-function contantiInTasca(){let v=0;for(const m of S.mov){if(m.conto==='Contanti')v+=m.importo;else if(m.conto==='isybank'&&/Versamento contanti/.test(m.desc))v-=m.importo;else if(isPrelievo(m))v-=m.importo;}return v;}
+function contantiInTasca(fino){let v=0;for(const m of S.mov){if(fino&&m.data>fino)continue;if(m.conto==='Contanti')v+=m.importo;else if(m.conto==='isybank'&&/Versamento contanti/.test(m.desc))v-=m.importo;else if(isPrelievo(m))v-=m.importo;}return v;}
 function renderSet(){
   document.getElementById('scarte').innerHTML='<tr><th>Ultime 4 cifre</th><th>Scopo</th><th></th></tr>'+Object.entries(S.cfg.carte).map(([k,v])=>`<tr><td>${esc(k)}</td><td><select data-card="${esc(k)}">${['Personale','Trasferte','Anticipi','Abbonamenti','Casa','Altro'].map(o=>`<option ${o===v?'selected':''}>${o}</option>`).join('')}</select></td><td><button class="g" data-rmcard="${esc(k)}">✕</button></td></tr>`).join('');
 
