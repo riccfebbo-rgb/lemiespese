@@ -906,6 +906,14 @@ document.getElementById('navD').innerHTML=VIEWS.map(([k,l])=>`<button class="nv"
 document.getElementById('tabs').innerHTML=VIEWS.map(([k,l])=>`<button class="nv" data-v="${k}">${ICO[k]}<span>${NAVLAB[k]||l}</span></button>`).join('');
 {const t=document.getElementById('tabs'),b=document.createElement('button');b.className='tabadd';b.setAttribute('aria-label','Aggiungi contanti');b.textContent='+';t.insertBefore(b,t.children[2]);b.onclick=()=>openCash('spesa');}
 if(/[?&]azione=contanti/.test(location.search))setTimeout(()=>openCash('spesa'),300);
+// ritorno dall'autorizzazione della banca (Enable Banking): salva il codice nel repository privato, GitHub completa il collegamento
+{const q=new URLSearchParams(location.search),code=q.get('code'),st=q.get('state'),err=q.get('error');
+ if(err&&st){setTimeout(()=>msg('La banca non ha autorizzato il collegamento ('+err+'). Riprova da GitHub → Actions → Collega banca.'),500);history.replaceState(null,'',location.pathname);}
+ else if(code&&st&&/^[a-z]+$/.test(st)){history.replaceState(null,'',location.pathname);
+  (async()=>{if(!GH){msg('Per completare il collegamento con la banca apri questo link sul dispositivo dove hai attivato la sincronizzazione.');return;}
+   try{const path='/contents/eb-code-'+st+'.json',g=await fetch(ghUrl(path),{headers:ghH()}),sha=g.ok?(await g.json()).sha:null,body={message:'Codice banca '+st,content:b64e(JSON.stringify({code,state:st,data:new Date().toISOString()}))};if(sha)body.sha=sha;
+    const r=await fetch(ghUrl(path),{method:'PUT',headers:{...ghH(),'Content-Type':'application/json'},body:JSON.stringify(body)});
+    msg(r.ok?'Banca autorizzata ✓ Fra un paio di minuti GitHub scarica i movimenti.':'Non sono riuscito a salvare il codice della banca ('+r.status+').');}catch(e){msg('Errore di rete durante il collegamento della banca.');}})();}}
 function go(v){document.querySelectorAll('.nv').forEach(x=>x.classList.toggle('on',x.dataset.v===v));VIEWS.forEach(([k])=>document.getElementById('v-'+k).classList.toggle('hide',k!==v));
   document.getElementById('ttl').textContent=(VIEWS.find(x=>x[0]===v)||[])[1];
   {const n=new Date();document.getElementById('sub').textContent={mese:'le tue spese di '+MESI[n.getMonth()].toLowerCase(),riep:"com'è andato il "+S.anno,pat:'conti e investimenti',mov:'tutto quello che entra ed esce',imp:'carte, saldi e sincronizzazione'}[v]||'';}document.getElementById('anno').classList.toggle('hide',v==='mese'||v==='imp'||v==='pat');
