@@ -878,7 +878,7 @@ function renderPat(){
   const I=invStats(),SB=S.saldiBanca||{},R=saldiCalcolati().map(r=>SB[r.k]&&SB[r.k].importo!=null?{...r,calc:+SB[r.k].importo}:r).filter(r=>r.calc!=null),tasca=Math.max(0,contantiInTasca()),conti=sum(R.map(r=>r.calc))+tasca,valInv=I.valore??I.versato,gain=I.valore!=null?I.valore-I.versato:null;
   const tile=(l,v,s)=>`<div class="tile"><div class="l">${l}</div><div class="v">${fmt0(v)}</div><div class="s">${s}</div></div>`;
   const AT=altriTot(),AL=altriInv();
-  document.getElementById('ptiles').innerHTML=tile('Patrimonio totale',conti+valInv+AT,R.length?'conti + investimenti':'imposta i saldi di partenza in Impostazioni')+
+  document.getElementById('ptiles').innerHTML=tile('Patrimonio totale',conti+valInv+AT,R.length?(Object.keys(S.saldiBanca||{}).length?'saldi aggiornati dalla banca':'conti + investimenti'):'in attesa dei saldi dalla banca')+
     tile('Conti e contanti',conti,(R.map(r=>`<span class="it">${esc(r.l.replace('Conto ','').replace(' isybank',''))} ${fmt0(r.calc)}</span>`).join('')+(tasca>0.5?`<span class="it">Contanti ${fmt0(tasca)}</span>`:''))||'—')+
     (AL.length?tile('Altri investimenti',AT,AL.map(a=>`<span class="it">${esc(a.nome||'Senza nome')} ${fmt0(+a.valore)}</span>`).join('')):'')+
     tile('ETF Trade Republic',valInv,(I.valore!=null?(I.fonte==='auto'||I.fonte==='live'?`${I.quote.toLocaleString('it-IT',{maximumFractionDigits:4})} quote al prezzo ${I.fonte==='live'?'di mercato del':'del'} ${I.dataValore.split('-').reverse().join('/')}`:`valore inserito${I.dataValore?' il '+I.dataValore.split('-').reverse().join('/'):''}`):'carica un PDF di acquisto Trade Republic'))+
@@ -892,7 +892,7 @@ function renderPat(){
   document.getElementById('tinvm').innerHTML=ks.length?'<tr><th>Mese</th><th>Versato</th></tr>'+ks.map(k=>`<tr><td>${MESI[+k.slice(5)-1]} ${k.slice(0,4)}</td><td>${fmt(bm[k])}</td></tr>`).join(''):'<tr><td class="muted">Nessun versamento trovato.</td></tr>';
   // grafico
   const P=patrimonioMese().slice(-12),svg=document.getElementById('pchart');
-  document.getElementById('pnote').textContent=P.length?'Conti calcolati dai saldi di partenza più i movimenti caricati. Investimenti: quote possedute al prezzo dell\'ultimo acquisto di quel mese (per il mese in corso, il valore attuale).':'Per vedere il grafico imposta i saldi di partenza in Impostazioni.';
+  document.getElementById('pnote').textContent=P.length?(Object.keys(S.saldiBanca||{}).length?'Conti: saldi reali dalla banca, i mesi passati ricostruiti dai movimenti.':'Conti calcolati dai saldi di partenza più i movimenti caricati.')+' Investimenti: quote possedute al prezzo dell\'ultimo acquisto di quel mese (per il mese in corso, il valore attuale).':'Per vedere il grafico imposta i saldi di partenza in Impostazioni.';
   {const AL=altriInv();document.getElementById('plegend').innerHTML=`<span><i style="background:var(--p1)"></i>Conti e contanti</span><span><i style="background:var(--p2)"></i>ETF Trade Republic</span>`+AL.map((a,j)=>`<span><i style="background:var(--${invCol(a.nome,j)})"></i>${esc(a.nome||'Altro')}</span>`).join('');}
   {const last=P[P.length-1],AL=altriInv(),el=document.getElementById('pcomp');
    if(!last){el.innerHTML='<p class="muted">Imposta i saldi di partenza per vedere com\'è diviso il tuo patrimonio.</p>';}
@@ -989,7 +989,7 @@ function renderMese(){
   // avvisi
   const A=[];
   if(!ld) A.push('Carica la busta paga e gli estratti del mese (pulsante "Carica PDF").');
-  {const sc=S.cfg.saldi||{};if(!Object.values(sc).some(x=>x&&x.data&&x.importo!=null&&x.importo!==''))A.push('Imposta i saldi di partenza (Impostazioni → Saldi di partenza): servono per vedere quanto dovresti avere sui conti e il patrimonio.');}
+  {const sc=S.cfg.saldi||{};if(!Object.keys(S.saldiBanca||{}).length&&!Object.values(sc).some(x=>x&&x.data&&x.importo!=null&&x.importo!==''))A.push('Imposta i saldi di partenza (Impostazioni → Saldi di partenza): servono per vedere quanto dovresti avere sui conti e il patrimonio.');}
   if(ld){const fm=oggi.getFullYear()+'-'+String(oggi.getMonth()+1).padStart(2,'0')+'-01';if(oggi.getDate()<=10&&ld<fm)A.push(`È iniziato ${MESI[oggi.getMonth()]}: carica la busta paga, l'estratto Revolut e la lista isybank del mese scorso, poi aggiorna il valore degli ETF in Patrimonio.`);}
   if(ld){const gg=Math.round((oggi-new Date(ld))/864e5); if(gg>35) A.push(`L'ultimo movimento caricato è di ${gg} giorni fa: carica l'estratto Revolut più recente.`);}
 
