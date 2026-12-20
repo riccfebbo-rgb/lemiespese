@@ -860,18 +860,20 @@ function valoreInvAl(me,ultimo){const c=S.cfg.inv||{},I=invStats();
   return (+c.prima||0)+sum(S.mov.filter(m=>m.data<=me&&cls(m).tipo==='Investimento').map(m=>-m.importo));}
 function invCol(nome,j){return /moneyfarm/i.test(nome||'')?'mf':'p'+(3+(j%3));}
 function patrimonioMese(){ // saldi a fine mese da saldi di partenza
-  const sc=S.cfg.saldi||{},keys=CONTI.map(c=>c[0]).filter(k=>sc[k]&&sc[k].data&&sc[k].importo!=null&&sc[k].importo!=='');if(!keys.length)return [];
-  const start=keys.map(k=>sc[k].data).sort()[0],ld=lastData()||start,end=ld>start?ld:start;const out=[];
+  const sc=S.cfg.saldi||{},sb=S.saldiBanca||{},isBk=k=>sb[k]&&sb[k].data&&sb[k].importo!=null,keys=CONTI.map(c=>c[0]).filter(k=>isBk(k)||(sc[k]&&sc[k].data&&sc[k].importo!=null&&sc[k].importo!==''));if(!keys.length)return [];
+  const inCasa=m=>m.carta&&(S.cfg.carte||{})[m.carta]==='Casa';
+  const start=keys.map(k=>(sc[k]&&sc[k].data)||INIZIO()).sort()[0],ld=lastData()||start,end=ld>start?ld:start;const out=[];
   let d=new Date(+start.slice(0,4),+start.slice(5,7)-1,1);
   while(true){const ym=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');if(ym>end.slice(0,7))break;
     const me=ym+'-31';let conti=0;
-    for(const k of keys){const s0=sc[k];let v=+s0.importo;for(const m of S.mov){if(m.data<=s0.data||m.data>me)continue;if(k==='salvadanaio'){if(m.conto==='isybank'&&m.desc==='Salvadanaio')v-=m.importo;}else if(m.conto===k&&!(m.carta&&(S.cfg.carte||{})[m.carta]==='Casa'))v+=m.importo;}conti+=v;}
+    for(const k of keys){if(isBk(k)){const b=sb[k];let v=+b.importo;if(me<b.data)for(const m of S.mov){if(m.conto===k&&m.data>me&&m.data<=b.data&&!inCasa(m))v-=m.importo;}conti+=v;continue;}
+      const s0=sc[k];let v=+s0.importo;for(const m of S.mov){if(m.data<=s0.data||m.data>me)continue;if(k==='salvadanaio'){if(m.conto==='isybank'&&m.desc==='Salvadanaio')v-=m.importo;}else if(m.conto===k&&!(m.carta&&(S.cfg.carte||{})[m.carta]==='Casa'))v+=m.importo;}conti+=v;}
     conti+=Math.max(0,contantiInTasca(me));
     const etf=valoreInvAl(me,ym===end.slice(0,7)),alt=altriInv().map(a=>+a.valore);
     out.push({ym,conti,etf,alt,inv:etf+sum(alt)});d=new Date(d.getFullYear(),d.getMonth()+1,1);}
   return out;}
 function renderPat(){
-  const I=invStats(),R=saldiCalcolati().filter(r=>r.calc!=null),tasca=Math.max(0,contantiInTasca()),conti=sum(R.map(r=>r.calc))+tasca,valInv=I.valore??I.versato,gain=I.valore!=null?I.valore-I.versato:null;
+  const I=invStats(),SB=S.saldiBanca||{},R=saldiCalcolati().map(r=>SB[r.k]&&SB[r.k].importo!=null?{...r,calc:+SB[r.k].importo}:r).filter(r=>r.calc!=null),tasca=Math.max(0,contantiInTasca()),conti=sum(R.map(r=>r.calc))+tasca,valInv=I.valore??I.versato,gain=I.valore!=null?I.valore-I.versato:null;
   const tile=(l,v,s)=>`<div class="tile"><div class="l">${l}</div><div class="v">${fmt0(v)}</div><div class="s">${s}</div></div>`;
   const AT=altriTot(),AL=altriInv();
   document.getElementById('ptiles').innerHTML=tile('Patrimonio totale',conti+valInv+AT,R.length?'conti + investimenti':'imposta i saldi di partenza in Impostazioni')+
