@@ -312,7 +312,7 @@ svg .bar{transform-box:fill-box;transform-origin:50% 100%;animation:grow .7s var
   <div style="display:flex;align-items:center;gap:12px"><div class="av" id="mav"></div><div><h2 id="mtitle"></h2><div class="muted" id="msub"></div></div></div>
   <div class="sheet-amt" id="mamt"></div><div class="muted" id="mref"></div>
   <label>Categoria</label><select id="mcatsel"></select>
-  <label>Tipo</label><select id="mtipo"><option>Spesa</option><option>Entrata extra</option><option>Giroconto</option><option>Investimento</option><option>Stipendio</option></select>
+  <label>Tipo</label><select id="mtipo"><option>Spesa</option><option>Rimborso di un anticipo</option><option>Entrata extra</option><option>Giroconto</option><option>Investimento</option><option>Stipendio</option></select>
   <div class="row"><button class="g" value="del" formnovalidate id="mdel">Elimina</button><span class="sp"></span><button class="g" value="cancel" formnovalidate>Annulla</button><button class="b" value="ok">Salva</button></div>
 </form></dialog>
 <dialog id="gdlg"><form method="dialog" id="gform">
@@ -323,12 +323,12 @@ svg .bar{transform-box:fill-box;transform-origin:50% 100%;animation:grow .7s var
   <div style="margin-top:14px;display:flex;gap:8px;justify-content:flex-end"><button class="g" value="del" formnovalidate id="gdel">Elimina</button><button class="g" value="cancel" formnovalidate>Annulla</button><button class="b" value="ok">Salva</button></div>
 </form></dialog>
 <dialog id="dlg"><form method="dialog" id="cashf">
-  <h2 style="margin:0 0 6px;font-size:16px">Spesa in contanti</h2>
+  <h2 style="margin:0 0 6px;font-size:16px">Contanti</h2>
   <label>Data</label><input type="date" id="cd" required>
   <label>Descrizione</label><input id="cde" required placeholder="es. Pizzeria">
   <label>Importo (€)</label><input id="cim" required inputmode="decimal" placeholder="12,50">
   <label>Categoria</label><select id="cca"></select>
-  <label>Tipo</label><select id="cty"><option>Spesa</option><option>Entrata extra</option></select>
+  <label>Tipo</label><select id="cty"><option>Spesa</option><option>Rimborso di un anticipo</option><option>Entrata extra</option></select><p class="muted" id="ctyh" style="display:none;margin:6px 0 0;font-size:12px">Registralo qui solo se tieni i contanti. Se li versi su isybank, il versamento viene già contato come rimborso quando carichi l'estratto.</p>
   <div style="margin-top:14px;display:flex;gap:8px;justify-content:flex-end"><button class="g" value="cancel" formnovalidate>Annulla</button><button class="b" value="ok">Salva</button></div>
 </form></dialog>
 <script>/**
@@ -962,20 +962,22 @@ document.getElementById('movt').addEventListener('click',e=>{const el=e.target.c
   document.getElementById('mav').textContent=emo(c);document.getElementById('mtitle').textContent=m.desc;
   document.getElementById('msub').textContent=new Date(m.data+'T12:00').toLocaleDateString('it-IT',{day:'numeric',month:'long',year:'numeric'})+' · '+m.conto+(m.carta?' · carta '+m.carta+' ('+scopo(m)+')':'');
   document.getElementById('mamt').textContent=(m.importo>0?'+':'')+fmt(m.importo);document.getElementById('mref').textContent=[m.rif,m.contro].filter(Boolean).join(' · ');
-  document.getElementById('mcatsel').innerHTML=catOptions(c.categoria);document.getElementById('mtipo').value=c.tipo;document.getElementById('mdel').style.display=m.manuale?'':'none';document.getElementById('mdlg').showModal();});
+  document.getElementById('mcatsel').innerHTML=catOptions(c.categoria);document.getElementById('mtipo').value=c.tipo==='Entrata extra'&&c.categoria===AN?'Rimborso di un anticipo':c.tipo;document.getElementById('mdel').style.display=m.manuale?'':'none';document.getElementById('mdlg').showModal();});
 document.getElementById('mdlg').addEventListener('close',()=>{const v=document.getElementById('mdlg').returnValue,m=editMov;if(!m)return;
   if(v==='del'){S.mov=S.mov.filter(x=>x!==m);S.eliminati=S.eliminati||[];S.eliminati.push(m.id);}
   else if(v==='ok'){const c=cls(m),nc=document.getElementById('mcatsel').value,nt=document.getElementById('mtipo').value;
-    if(nc!==c.categoria){S.cfg.regole[normKey(m.desc)]=nc;S.mov.forEach(x=>{if(normKey(x.desc)===normKey(m.desc))delete x.manCat;});m.manCat=nc;}
-    if(nt!==c.tipo)m.manTipo=nt;}
+    if(nt==='Rimborso di un anticipo'){m.manTipo='Entrata extra';m.manCat=AN;}
+    else{if(nc!==c.categoria){S.cfg.regole[normKey(m.desc)]=nc;S.mov.forEach(x=>{if(normKey(x.desc)===normKey(m.desc))delete x.manCat;});m.manCat=nc;}
+    if(nt!==c.tipo)m.manTipo=nt;}}
   else return; save();render();});
 ['fm','fc','ft','fk'].forEach(id=>document.getElementById(id).onchange=()=>renderMov(S.anno));document.getElementById('fq').oninput=()=>renderMov(S.anno);
 document.getElementById('add').onclick=()=>{const dl=document.getElementById('dlg');document.getElementById('cd').value=new Date().toISOString().slice(0,10);document.getElementById('cde').value='';document.getElementById('cim').value='';
-  document.getElementById('cca').innerHTML=catOptions('Altro');document.getElementById('cty').value='Spesa';dl.showModal();};
+  document.getElementById('cca').innerHTML=catOptions('Altro');document.getElementById('cty').value='Spesa';document.getElementById('ctyh').style.display='none';document.getElementById('cca').disabled=false;dl.showModal();};
 document.getElementById('dlg').addEventListener('close',()=>{const dl=document.getElementById('dlg');if(dl.returnValue!=='ok')return;
   const im=parseFloat(document.getElementById('cim').value.replace(/\./g,'').replace(',','.'));const de=document.getElementById('cde').value.trim(),dt=document.getElementById('cd').value;if(!(im>0)||!de||!dt)return;
   const ty=document.getElementById('cty').value;
-  S.mov.push({id:'man|'+Date.now(),data:dt,desc:de,importo:ty==='Spesa'?-im:im,conto:'Contanti',carta:null,rif:'',contro:'',manuale:true,manCat:document.getElementById('cca').value,manTipo:ty});S.mov.sort((a,b)=>a.data<b.data?-1:1);save();render();});
+  S.mov.push({id:'man|'+Date.now(),data:dt,desc:de,importo:ty==='Spesa'?-im:im,conto:'Contanti',carta:null,rif:'',contro:'',manuale:true,manCat:ty==='Rimborso di un anticipo'?AN:document.getElementById('cca').value,manTipo:ty==='Rimborso di un anticipo'?'Entrata extra':ty});S.mov.sort((a,b)=>a.data<b.data?-1:1);save();render();});
+document.getElementById('cty').addEventListener('change',e=>{const r=e.target.value==='Rimborso di un anticipo';document.getElementById('ctyh').style.display=r?'':'none';document.getElementById('cca').disabled=r;});
 function renderSet(){
   document.getElementById('scarte').innerHTML='<tr><th>Ultime 4 cifre</th><th>Scopo</th><th></th></tr>'+Object.entries(S.cfg.carte).map(([k,v])=>`<tr><td>${esc(k)}</td><td><select data-card="${esc(k)}">${['Personale','Trasferte','Anticipi','Abbonamenti','Casa','Altro'].map(o=>`<option ${o===v?'selected':''}>${o}</option>`).join('')}</select></td><td><button class="g" data-rmcard="${esc(k)}">✕</button></td></tr>`).join('');
 
