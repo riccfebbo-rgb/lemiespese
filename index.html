@@ -111,7 +111,7 @@ td.neg{color:var(--bad);font-weight:600} td.pos,.pos{color:var(--good)} .neg{col
 .hl{font-weight:640}
 .muted{color:var(--ink2);font-size:12.5px}
 .legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--ink2);margin-bottom:8px}.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
-#tip{position:fixed;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:12.5px;box-shadow:var(--sh-lg);display:none;z-index:40}
+#tip{position:fixed;white-space:nowrap;max-width:calc(100vw - 16px);pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:12.5px;box-shadow:var(--sh-lg);display:none;z-index:40}
 .filters{display:flex;gap:8px;margin-bottom:14px;overflow-x:auto;padding-bottom:2px}.filters>*{flex:none}
 .msg{padding:12px 18px;border-radius:18px;margin-bottom:10px;background:color-mix(in oklab,var(--ink) 92%,transparent);color:var(--bg);font-size:13.5px;font-weight:500;box-shadow:var(--sh-lg)}
 .msg .b{height:32px;margin-left:8px}
@@ -317,6 +317,7 @@ html{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%;text-size-adjust:100
 </div>
 </main>
 <div id="tip"></div>
+<script>function posTip(e){const t=document.getElementById('tip'),w=t.offsetWidth,h=t.offsetHeight,W=innerWidth,H=innerHeight;let x=e.clientX+12,y=e.clientY+12;if(x+w>W-8)x=e.clientX-w-12;if(x<8)x=Math.max(8,Math.min(W-w-8,e.clientX-w/2));if(y+h>H-8)y=e.clientY-h-12;if(y<8)y=8;t.style.left=x+'px';t.style.top=y+'px';}addEventListener('scroll',()=>{const t=document.getElementById('tip');if(t)t.style.display='none';},{passive:true});</script>
 <dialog id="mdlg"><form method="dialog" id="mform">
   <div style="display:flex;align-items:center;gap:12px"><div class="av" id="mav"></div><div><h2 id="mtitle"></h2><div class="muted" id="msub"></div></div></div>
   <div class="sheet-amt" id="mamt"></div><div class="muted" id="mref"></div>
@@ -766,8 +767,8 @@ function chart(M){
     g+=`<rect x="${cx-iw/24}" y="${pt}" width="${iw/12}" height="${ih}" fill="transparent" data-i="${i}"/>`;
     g+=`<text x="${cx}" y="${H-6}" text-anchor="middle" font-size="11" fill="var(--ink2)">${MESI[i].slice(0,3)}</text>`;});
   svg.innerHTML=g;const tip=document.getElementById('tip');
-  svg.querySelectorAll('rect[data-i]').forEach(r=>{r.onmousemove=e=>{const m=M[+r.dataset.i];tip.style.display='block';tip.style.left=e.clientX+12+'px';tip.style.top=e.clientY+12+'px';
-    tip.innerHTML=`<b>${MESI[+r.dataset.i]}</b><br>Stipendio: ${fmt(m.stip)}<br>Spese personali: ${fmt(m.pers)}<br>Risparmio: ${fmt(m.risp)}`;};r.onmouseleave=()=>tip.style.display='none';});
+  svg.querySelectorAll('rect[data-i]').forEach(r=>{r.onmousemove=e=>{const m=M[+r.dataset.i];tip.style.display='block';
+    tip.innerHTML=`<b>${MESI[+r.dataset.i]}</b><br>Stipendio: ${fmt(m.stip)}<br>Spese personali: ${fmt(m.pers)}<br>Risparmio: ${fmt(m.risp)}`;posTip(e);};r.onmouseleave=()=>tip.style.display='none';});
 }
 
 function lastData(){return S.mov.reduce((a,m)=>m.data>a?m.data:a,'');}
@@ -831,8 +832,8 @@ function trend(refYM){
     g+=`<rect x="${cx-iw/24}" y="${pt}" width="${iw/12}" height="${ih}" fill="transparent" data-t="${i}"/><text x="${cx}" y="${H-6}" text-anchor="middle" font-size="11" fill="var(--ink2)">${p.lab}</text>`;});
   if(avg)g+=`<line x1="${pl}" x2="${W-10}" y1="${sy(avg)}" y2="${sy(avg)}" stroke="var(--ink2)" stroke-width="2" stroke-dasharray="5 4"/><text x="${W-12}" y="${sy(avg)-6}" text-anchor="end" font-size="11" fill="var(--ink2)">media ${fmt0(avg)}</text>`;
   svg.innerHTML=g;const tip=document.getElementById('tip');
-  svg.querySelectorAll('rect[data-t]').forEach(r=>{r.onmousemove=e=>{const p=pts[+r.dataset.t];tip.style.display='block';tip.style.left=e.clientX+12+'px';tip.style.top=e.clientY+12+'px';
-    tip.innerHTML=`<b>${MESI[+p.ym.slice(5)-1]} ${p.ym.slice(0,4)}</b><br>Spese personali: ${fmt(p.v)}${avg&&p.v?`<br>${p.v>avg?'+':''}${fmt(p.v-avg)} rispetto alla media`:''}`;};r.onmouseleave=()=>tip.style.display='none';});
+  svg.querySelectorAll('rect[data-t]').forEach(r=>{r.onmousemove=e=>{const p=pts[+r.dataset.t];tip.style.display='block';
+    tip.innerHTML=`<b>${MESI[+p.ym.slice(5)-1]} ${p.ym.slice(0,4)}</b><br>Spese personali: ${fmt(p.v)}${avg&&p.v?`<br>${p.v>avg?'+':''}${fmt(p.v-avg)} rispetto alla media`:''}`;posTip(e);};r.onmouseleave=()=>tip.style.display='none';});
 }
 
 function icsText(){const d=new Date(),y=d.getFullYear(),m=d.getMonth()+2>12?1:d.getMonth()+2,yy=d.getMonth()+2>12?y+1:y,ds=`${yy}${String(m).padStart(2,'0')}01`;
@@ -912,8 +913,8 @@ function renderPat(){
     g+=`<g class="bar" style="animation-delay:${i*40}ms">${gs}</g>`;
     g+=`<rect x="${cx-iw/n/2}" y="${pt}" width="${iw/n}" height="${ih}" fill="transparent" data-p="${i}"/><text x="${cx}" y="${H-6}" text-anchor="middle" font-size="11" fill="var(--ink2)">${MESI[+p.ym.slice(5)-1].slice(0,3)}</text>`;});
   svg.innerHTML=g;const tip=document.getElementById('tip');
-  svg.querySelectorAll('rect[data-p]').forEach(r=>{r.onmousemove=e=>{const p=P[+r.dataset.p];tip.style.display='block';tip.style.left=e.clientX+12+'px';tip.style.top=e.clientY+12+'px';
-    const AL=altriInv();tip.innerHTML=`<b>${MESI[+p.ym.slice(5)-1]} ${p.ym.slice(0,4)}</b><br>Conti: ${fmt(p.conti)}${p.etf?`<br>ETF Trade Republic: ${fmt(p.etf)}`:''}${p.alt.map((v,j)=>`<br>${esc(AL[j]&&AL[j].nome||'Altro')}: ${fmt(v)}`).join('')}<br><b>Totale: ${fmt(p.conti+p.inv)}</b>`;};r.onmouseleave=()=>tip.style.display='none';});
+  svg.querySelectorAll('rect[data-p]').forEach(r=>{r.onmousemove=e=>{const p=P[+r.dataset.p];tip.style.display='block';
+    const AL=altriInv();tip.innerHTML=`<b>${MESI[+p.ym.slice(5)-1]} ${p.ym.slice(0,4)}</b><br>Conti: ${fmt(p.conti)}${p.etf?`<br>ETF Trade Republic: ${fmt(p.etf)}`:''}${p.alt.map((v,j)=>`<br>${esc(AL[j]&&AL[j].nome||'Altro')}: ${fmt(v)}`).join('')}<br><b>Totale: ${fmt(p.conti+p.inv)}</b>`;posTip(e);};r.onmouseleave=()=>tip.style.display='none';});
 }
 
 const ICO={mese:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>',
