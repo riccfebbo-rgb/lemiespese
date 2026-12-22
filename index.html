@@ -458,7 +458,9 @@ const CATS0=[["Ristoranti, bar e delivery",250],["Spesa alimentare",100],["Bolle
 const KEY="spese_riccardo_v2";
 let S=load();
 const INIZIO=()=>S.cfg.inizio||'2026-12-19';
-function cutOld(){const d=INIZIO(),n=S.mov.length;S.mov=S.mov.filter(m=>m.data>=d);return n-S.mov.length;}
+// isybank registra i pagamenti con la carta anche giorni dopo: vale il giorno scritto nella causale
+function giornoVero(m){const x=m.fonte==='banca'&&/EFFETTUATO IL (\d\d)\/(\d\d)\/(\d{4})/i.exec(m.rif||'');if(x){const d=x[3]+'-'+x[2]+'-'+x[1];if(d<m.data&&Date.parse(m.data)-Date.parse(d)<=15*864e5)m.data=d;}return m;}
+function cutOld(){const d=INIZIO(),n=S.mov.length;S.mov.forEach(giornoVero);S.mov.sort((a,b)=>a.data<b.data?-1:a.data>b.data?1:0);S.mov=S.mov.filter(m=>m.data>=d);return n-S.mov.length;}
 cutOld();
 document.addEventListener('DOMContentLoaded',()=>{const el=document.getElementById('inizio');if(!el)return;el.value=INIZIO();el.addEventListener('change',()=>{if(!el.value)return;S.cfg.inizio=el.value;const n=cutOld();save();render();msg(n?`Tolti ${n} movimenti precedenti al ${el.value.split('-').reverse().join('/')}.`:'Data salvata.');});});
 function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.mov)return s;}catch(e){}return JSON.parse(JSON.stringify(DEFAULT_DATA));}
@@ -501,7 +503,7 @@ async function ghRiepilogo(){if(Date.now()-riepAt<10*60e3)return;const txt=JSON.
 let bancaEtag=localStorage.getItem('spese_banca_etag')||'';
 function isDupe(m,x){return x.conto===m.conto&&Math.abs(x.importo-m.importo)<0.005&&Math.abs(Date.parse(x.data)-Date.parse(m.data))<=2*864e5;}
 async function ghBanca(){try{const r=await fetch(ghUrl('/contents/banca/movimenti.json'),{headers:{...ghH('application/vnd.github.raw+json'),...(bancaEtag?{'If-None-Match':bancaEtag}:{})},cache:'no-store'});
-  if(r.status===304||!r.ok)return false;bancaEtag=r.headers.get('ETag')||'';const j=await r.json();
+  if(r.status===304||!r.ok)return false;bancaEtag=r.headers.get('ETag')||'';const j=await r.json();(j.movimenti||[]).forEach(giornoVero);
   S.saldiBanca=j.saldi||{};let n=0;const ids=new Set(S.mov.map(m=>m.id)),del=new Set(S.eliminati||[]),d0=INIZIO();
   {const F=new Map((j.movimenti||[]).map(m=>[m.id,m]));S.mov=S.mov.filter(x=>{if(x.fonte!=='banca')return true;const f=F.get(x.id);
     if(!f)return !x.sospeso; // un movimento in sospeso sparito dalla banca è stato annullato
