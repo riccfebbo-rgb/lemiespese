@@ -578,10 +578,41 @@ function quoteCasaIds(){const q=S.cfg.casa&&+S.cfg.casa.quota;const k=q+'|'+S.mo
     isy.forEach(m=>{if(!used.has(m.id))ids.add(m.id);});}
   _qc={k,ids};return ids;}
 function isQuotaCasa(m){return m.conto==='isybank'&&quoteCasaIds().has(m.id);}
-function cls(m){ if(!m.manTipo&&!m.manCat&&m.conto==='Revolut cointestato'){const c=classify({...m,conto:'Revolut'},S.cfg);return m.importo<0&&c.tipo!=='Giroconto'?{tipo:'Casa comune',categoria:c.categoria}:{tipo:'Giroconto',categoria:''};}
+function cls0(m){ if(!m.manTipo&&!m.manCat&&m.conto==='Revolut cointestato'){const c=classify({...m,conto:'Revolut'},S.cfg);return m.importo<0&&c.tipo!=='Giroconto'?{tipo:'Casa comune',categoria:c.categoria}:{tipo:'Giroconto',categoria:''};}
   if(!m.manTipo&&!m.manCat&&isQuotaCasa(m))return {tipo:'Spesa',categoria:CASA};
   if(!m.manTipo&&!m.manCat&&m.conto==='isybank'&&/Versamento contanti/.test(m.desc))return {tipo:'Giroconto',categoria:''};
   if(!m.manTipo&&!m.manCat&&isPrelievo(m))return {tipo:'Giroconto',categoria:''}; if(m.manTipo||m.manCat){const c=classify(m,S.cfg);return {tipo:m.manTipo||c.tipo,categoria:m.manCat??c.categoria};} return classify(m,S.cfg);}
+// ---- resi: il rimborso di un negozio si collega al suo acquisto e i due si annullano (nel giorno e nel mese dell'acquisto).
+// Scelta a mano: m.reso = id dell'acquisto. Se l'acquisto non si trova, il rimborso resta una spesa col segno meno nella categoria del negozio.
+const parole=t=>String(t||'').toLowerCase().replace(/[^a-z0-9àèéìòù]+/g,' ').trim();
+const senzaReso=d=>String(d||'').replace(/^\s*(refund from|refund|rimborso da|rimborso|reso|storno|pagamento da|transfer from|bonifico da)\s+/i,'').replace(/^(paypal|scalapay|klarna|sumup)\s*\*\s*/i,'');
+function negozioDi(m){const p=m.conto==='isybank'&&/PRESSO\s+(.+?)\s*(?:\*|\s{2,}|$)/i.exec(m.rif||'');return parole(nome(senzaReso(p?p[1]:m.desc)));}
+const inizia=(a,b)=>a===b||b.length>=4&&a.startsWith(b+' ')||a.length>=4&&b.startsWith(a+' ');
+const rimborsabile=c=>c.tipo==='Spesa'||c.tipo==='Casa comune';
+const acquisto=p=>p.importo<0&&!p.manuale&&!/^(To |Pagamento a favore)/.test(p.desc)&&!isPrelievo(p)&&rimborsabile(cls0(p));
+// quanto somigliano un accredito e un acquisto: 0 = niente a che vedere
+function somiglia(m,p,daNegozio){const k=negozioDi(p),esatto=Math.abs(m.importo+p.importo)<0.005;if(!k)return 0;
+  if(daNegozio)return m.conto===p.conto&&!(m.carta&&p.carta&&m.carta!==p.carta)&&inizia(negozioDi(m),k)?(esatto?4:0)+(negozioDi(m)===k?2:1):0;
+  if(p.conto==='Revolut cointestato')return 0;
+  const t=' '+parole(m.desc+' '+(m.conto==='isybank'?m.rif:'')+' '+m.contro)+' ',detto=/\b(refund|reso|storno|rimborso)\b/.test(t+parole(m.rif));
+  if(k.length>=4&&t.includes(' '+k+' ')&&(esatto||detto))return esatto?6:2;
+  return esatto&&/ paypal /.test(t)&&/^paypal/i.test(p.desc)?5:0;}
+let _re={};
+function resi(){if(_re.s===S&&_re.n===S.mov.length&&_re.t===S.modificato)return _re;
+  const R={s:S,n:S.mov.length,t:S.modificato,di:new Map(),su:new Map()},A=[],id=new Map(S.mov.map(m=>[m.id,m]));_re=R;
+  const lega=(m,p)=>{R.di.set(m.id,p);R.su.set(p.id,(R.su.get(p.id)||0)+m.importo);},resta=p=>-p.importo-(R.su.get(p.id)||0);
+  const E=S.mov.filter(m=>m.importo>0&&!m.manuale).sort((a,b)=>a.data<b.data?-1:a.data>b.data?1:0);
+  E.forEach(m=>{const p=m.reso&&id.get(m.reso);if(p&&p.importo<0&&resta(p)>=m.importo-0.005)lega(m,p);});
+  const auto=E.filter(m=>m.reso==null&&!m.manTipo&&!m.manCat);if(!auto.length)return R;
+  S.mov.forEach(p=>{if(acquisto(p))A.push(p);});
+  for(const m of auto){const c=m.conto==='Revolut cointestato'?classify({...m,conto:'Revolut'},S.cfg):cls0(m),neg=rimborsabile(c);if(!neg&&(c.tipo!=='Entrata extra'||c.categoria===AN))continue;
+    let best=null,bv=0;for(const p of A){if(p.data>m.data||Date.parse(m.data)-Date.parse(p.data)>180*864e5||resta(p)<m.importo-0.005)continue;
+      const v=somiglia(m,p,neg);if(v&&v>=bv){best=p;bv=v;}} // a parità vince il più recente
+    if(best)lega(m,best);}
+  return R;}
+// quanto pesa un movimento nelle spese: l'acquisto al netto dei resi, il reso collegato zero
+function peso(m){const R=resi();return R.di.has(m.id)?0:Math.round((-m.importo-(R.su.get(m.id)||0))*100)/100;}
+function cls(m){const p=m.importo>0&&resi().di.get(m.id);return cls0(p||m);}
 function scopo(m){return m.carta?(S.cfg.carte[m.carta]||('Carta '+m.carta)):'Nessuna';}
 function msg(t){const d=document.createElement('div');d.className='msg';d.textContent=t;document.getElementById('msgs').append(d);setTimeout(()=>d.remove(),Math.max(3500,t.length*70));}
 
@@ -622,10 +653,10 @@ function compute(y){
   for(const b of S.buste) if(b.anno===y){const m=M[b.mese-1];m.stip+=b.netto-b.rimborsi;m.rimbT+=b.rimborsi;}
   for(const mv of S.mov){ if(+mv.data.slice(0,4)!==y)continue; const i=+mv.data.slice(5,7)-1,c=cls(mv),m=M[i];
     if(c.tipo==='Investimento'){m.inv-=mv.importo;}
-    else if(c.tipo==='Casa comune'){m.comune-=mv.importo;}
+    else if(c.tipo==='Casa comune'){m.comune+=peso(mv);}
     else if(c.tipo==='Entrata extra'){ if(c.categoria===AN)m.rimbA+=mv.importo; else m.extra+=mv.importo; }
-    else if(c.tipo==='Spesa'){const v=-mv.importo; m.spese+=v; if(c.categoria===TR)m.tr+=v; if(c.categoria===AN)m.an+=v; if(c.categoria===CASA)m.casa+=v;
-      const k=c.categoria||'Senza categoria';(cat[k]=cat[k]||Array(12).fill(0))[i]+=v; const s=scopo(mv);(carte[s]=carte[s]||Array(12).fill(0))[i]+=v;}
+    else if(c.tipo==='Spesa'){const v=peso(mv); m.spese+=v; if(c.categoria===TR)m.tr+=v; if(c.categoria===AN)m.an+=v; if(c.categoria===CASA)m.casa+=v;
+      const k=c.categoria||'Senza categoria';(cat[k]=cat[k]||Array(12).fill(0))[i]+=v; const s=scopo(resi().di.get(mv.id)||mv);(carte[s]=carte[s]||Array(12).fill(0))[i]+=v;}
   }
   M.forEach(m=>{m.pers=m.spese-m.tr-m.an;m.entr=m.stip+m.rimbT+m.rimbA+m.extra;m.risp=m.entr-m.spese;});
   const nm=Math.max(1,M.filter(m=>m.stip>0).length);
@@ -755,7 +786,7 @@ const Cap=s=>s[0].toUpperCase()+s.slice(1);
 const intero=ym=>INIZIO()<=ym+'-01';
 const primoConfronto=()=>{const i=INIZIO(),ym=i.slice(0,7);return ymPiu(ym,i.slice(8)==='01'?1:2);};
 const speseDi=ym=>S.mov.filter(m=>m.data.startsWith(ym)&&mia(cls(m)));
-const finoA=(a,g)=>sum(a.filter(m=>+m.data.slice(8)<=g).map(m=>-m.importo));
+const finoA=(a,g)=>sum(a.filter(m=>+m.data.slice(8)<=g).map(peso));
 function fraseConfronto(ym,g){const pv=ymPiu(ym,-1),v=finoA(speseDi(ym),g);
   if(!intero(pv)){const i=INIZIO();return (i.slice(0,7)===ym&&i.slice(8)!=='01'?`Conto dal ${+i.slice(8)} ${meseNome(ym)}. `:'')+`Il confronto con il mese prima arriva a ${meseNome(primoConfronto())}.`;}
   const p=finoA(speseDi(pv),g),d=Math.round(v)-Math.round(p),tutto=g>=giorniIn(ym);
@@ -764,7 +795,7 @@ function fraseConfronto(ym,g){const pv=ymPiu(ym,-1),v=finoA(speseDi(ym),g);
 const MARCHI=[[/^amazon prime/i,'Amazon Prime'],[/^(amazon|amzn)\b/i,'Amazon'],[/^prontobus/i,'Prontobus'],[/^honor technologies/i,'Honor'],[/^(apple\.com|apple)\b(?! pay)/i,'Apple'],[/^google\b/i,'Google'],[/^mc ?donald/i,"McDonald's"],[/^burger king/i,'Burger King'],
   ...['Trenitalia','Italo','Flixbus','Conad','Coop','Esselunga','Lidl','Eurospin','Carrefour','Aldi','Penny','Todis','Netflix','Spotify','Disney','Decathlon','Ikea','Zara','Primark','Unieuro','MediaWorld','Glovo','Deliveroo','Just Eat','Uber','Booking','Airbnb','Ryanair','Easyjet','Vinted','Temu','Shein','Zalando','Ebay','Playstation','Steam','Autogrill','Tigotà','Sephora'].map(n=>[new RegExp('^'+n.replace(' ','[ -]?')+'(?![a-zà-ù])','i'),n])];
 function nome(d){let s=String(d||'').trim();if(/^ricarica di apple pay/i.test(s))return 'Ricarica Apple Pay';if(/^accredito beu\b/i.test(s))return 'Bonifico ricevuto';
-  s=s.replace(/^(paypal|sumup|zettle|nexi|satispay|stripe|sq)\s*\*\s*(?=\S)/i,'').replace(/^(https?:\/\/)?www\./i,'');
+  s=s.replace(/^refund from\s+(?=\S)/i,'').replace(/^(paypal|sumup|zettle|nexi|satispay|stripe|sq)\s*\*\s*(?=\S)/i,'').replace(/^(https?:\/\/)?www\./i,'');
   const b=MARCHI.find(k=>k[0].test(s));if(b)return b[1];
   s=s.replace(/\*\s*[a-z0-9]*\d[a-z0-9]*$/i,'').replace(/\.(it|com|eu|net|org|shop|store)\b.*$/i,'').replace(/[\s,]+(s\.?r\.?l\.?s?|s\.?p\.?a\.?|s\.?n\.?c\.?|s\.?a\.?s\.?)\.?$/i,'').replace(/\bDir\. ?Lau\b.*$/i,'dir. Laurentina').replace(/^(\S+\s.*\S)\s+(n\.? ?)?\d{2,}$/i,'$1').replace(/[\s\-*.,]+$/,'').trim();
   return s?Cap(s):String(d||'');}
@@ -772,16 +803,16 @@ const nomeDi=m=>m.manuale?m.desc:nome(m.desc);
 function rigaMov(m,conData){const c=cls(m),g=gruppo(c),t=iso(new Date()),ie=new Date();ie.setDate(ie.getDate()-1);
   const d=m.data===t?'oggi':m.data===iso(ie)?'ieri':new Date(m.data+'T12:00').toLocaleDateString('it-IT',{weekday:'short',day:'numeric'});
   const chi=chiDi(m,c),cat=chi?(g==='Entrate'?'Rimborso da ':'Anticipo per ')+chi:c.categoria===AN&&g==='Entrate'?'Rimborso di un anticipo':corto(c.categoria||(c.tipo==='Giroconto'?'Spostamento':c.tipo==='Entrata extra'?'Altra entrata':c.tipo==='Spesa'?'Senza categoria':c.tipo));
-  const nota=m.sospeso?'in sospeso':c.tipo==='Casa comune'?'carta comune':g==='Spese'&&c.categoria===AN?(chi&&restaDi(chi)<0.005?'ridati':'da riavere'):g==='Spese'&&c.categoria===TR?'rimborsata in busta':'';
+  const su=resi().su.get(m.id)||0,nota=g==='Spese'&&m.importo>0?'reso':su?(peso(m)<0.005?'rimborsato':'rimborsati '+fmt(su)):m.sospeso?'in sospeso':c.tipo==='Casa comune'?'carta comune':g==='Spese'&&c.categoria===AN?(chi&&restaDi(chi)<0.005?'ridati':'da riavere'):g==='Spese'&&c.categoria===TR?'rimborsata in busta':'';
   const dove=m.carta?scopo(m):m.conto,v=g==='Spese'?-m.importo:m.importo;
-  return `<button class="tx" data-id="${esc(m.id)}"><span class="ic" ${tinta(c)}>${icona(c)}</span><span class="t"><b>${esc(nomeDi(m))}</b><small>${esc([conData?d:'',conData?cat[0].toLowerCase()+cat.slice(1):cat,dove===cat||chi&&dove==='Anticipi'?'':dove].filter(Boolean).join(', '))}</small></span><span class="a ${g==='Spostamenti'?'gc':''}"><b class="${g==='Entrate'?'pos':''}">${g==='Entrate'?'+':''}${fmt(g==='Spostamenti'?Math.abs(v):v)}</b>${nota?`<small>${nota}</small>`:''}</span></button>`;}
+  return `<button class="tx" data-id="${esc(m.id)}"><span class="ic" ${tinta(c)}>${icona(c)}</span><span class="t"><b>${esc(nomeDi(m))}</b><small>${esc([conData?d:'',conData?cat[0].toLowerCase()+cat.slice(1):cat,dove===cat||chi&&dove==='Anticipi'?'':dove].filter(Boolean).join(', '))}</small></span><span class="a ${g==='Spostamenti'?'gc':''}"><b class="${g==='Entrate'||nota==='reso'?'pos':''}">${g==='Entrate'||nota==='reso'?'+':''}${fmt(g==='Spostamenti'||nota==='reso'?Math.abs(v):v)}</b>${nota?`<small>${nota}</small>`:''}</span></button>`;}
 function contiOggi(){const SB=S.saldiBanca||{},R=saldiCalcolati().map(r=>SB[r.k]&&SB[r.k].importo!=null?{...r,calc:+SB[r.k].importo}:r).filter(r=>r.calc!=null).map(r=>[r.l.replace('Conto ',''),r.calc]);
   const t=contantiInTasca();if(t>0.5)R.push(['Contanti in tasca',t]);return R;}
 const daRiavere=()=>sum(S.mov.map(m=>{const c=cls(m);return c.categoria===AN?(c.tipo==='Spesa'||c.tipo==='Entrata extra'?-m.importo:0):0;}));
 // chi deve ridare gli anticipi: il nome sta nel movimento (m.chi); per i contanti vecchi si legge dalla descrizione
 const chiave=n=>String(n||'').trim().toLowerCase();
 const daContanti=m=>{const x=m.manuale&&/^Contanti da (.+?)(?: \(rimborso\))?$/.exec(m.desc);return x&&x[1]!=='qualcuno'?x[1]:'';};
-const chiDi=(m,c=cls(m))=>c.categoria===AN&&(c.tipo==='Spesa'||c.tipo==='Entrata extra')?(m.chi??daContanti(m)):'';
+const chiDi=(m,c=cls(m))=>c.categoria===AN&&(c.tipo==='Spesa'||c.tipo==='Entrata extra')?((m.importo>0&&resi().di.get(m.id)||m).chi??daContanti(m)):'';
 function nomiNoti(){const N=new Map();for(const m of S.mov){const n=chiDi(m)||daContanti(m);if(n){const k=chiave(n),x=N.get(k)||{n,q:0};x.q++;N.set(k,x);}}return [...N.values()].sort((a,b)=>b.q-a.q).map(x=>x.n);}
 const nomeGiusto=n=>{n=String(n||'').trim().replace(/\s+/g,' ');return n&&(nomiNoti().find(x=>chiave(x)===chiave(n))||Cap(n));};
 // una voce per persona: pagato, ridato, quanto manca; quella con nome vuoto raccoglie gli anticipi ancora senza nome
@@ -817,7 +848,7 @@ function renderHero(){const oggi=new Date(),ym=ymOggi(),T=oggi.getDate(),N=giorn
   el('hmodo').innerHTML=[['giorni','Ogni giorno'],['totale','Totale']].map(([k,l])=>`<button data-k="${k}" aria-pressed="${modo===k}">${l}</button>`).join('');
   const s=el('hg'),W=s.clientWidth||340;let H=W>800?300:W>480?230:190;if(gSopra!=null&&HG)H=HG.H;else if(innerWidth>1000){s.style.height='0px';H=Math.round(Math.max(H,Math.min(440,el('hero').getBoundingClientRect().bottom-el('hero').querySelector('.htop').getBoundingClientRect().bottom-30)));}
   const pl=W>480?52:42,base=H-28,top=14,n=N-ini+1,pw=(W-pl)/n;
-  const dì=[],cum=[],pre=[];for(let d=1;d<=N;d++){dì[d]=sum(cur.filter(m=>+m.data.slice(8)===d).map(m=>-m.importo));cum[d]=finoA(cur,d);pre[d]=cmp?finoA(prev,d):0;}
+  const dì=[],cum=[],pre=[];for(let d=1;d<=N;d++){dì[d]=sum(cur.filter(m=>+m.data.slice(8)===d).map(peso));cum[d]=finoA(cur,d);pre[d]=cmp?finoA(prev,d):0;}
   const mx=Math.max(10,...(G?dì.slice(1):cum.slice(1).concat(pre.slice(1)))),u=passo(mx),alto=Math.ceil(mx/u)*u,X=d=>pl+pw*(d-ini+.5),Y=q=>base-Math.max(0,q)/alto*(base-top);
   let o='';for(let v=0;v<=alto+1e-6;v+=u)o+=`<line x1="${pl}" x2="${W}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--${v?'line':'line2'})"/><text x="${pl-10}" y="${Y(v)+4}" text-anchor="end">${v.toLocaleString('it-IT',{useGrouping:'always'})}${v===0?' €':''}</text>`;
   const f=gSopra??gGiorno,ogni=n<=16&&W>480?1:W>800?2:n<=16?3:5;
@@ -836,7 +867,7 @@ function renderHero(){const oggi=new Date(),ym=ymOggi(),T=oggi.getDate(),N=giorn
   s.setAttribute('viewBox',`0 0 ${W} ${H}`);s.style.height=H+'px';s.innerHTML=o;HG={ini,T,pl,pw,W,H,X,Y,dì,cum,pre,cmp,pv,ym,G};
   const w=el('hgw');w.setAttribute('aria-valuemin',ini);w.setAttribute('aria-valuemax',T);w.setAttribute('aria-valuenow',f||T);w.setAttribute('aria-valuetext',`${f||T} ${meseNome(ym)}: ${fmt(dì[f||T])}, dall'inizio ${fmt(cum[f||T])}`);}
 const giornoLungo=(ym,d)=>new Date(ym+'-'+p2(d)+'T12:00').toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long'});
-function mostraGiorno(d){const h=HG,r=el('hg').getBoundingClientRect(),k=speseDi(h.ym).filter(m=>+m.data.slice(8)===d).length,df=Math.round(h.cum[d]-h.pre[d]);
+function mostraGiorno(d){const h=HG,r=el('hg').getBoundingClientRect(),k=speseDi(h.ym).filter(m=>m.importo<0&&+m.data.slice(8)===d).length,df=Math.round(h.cum[d]-h.pre[d]);
   suggerisci(`${Cap(giornoLungo(h.ym,d))}<b>${fmt(h.G?h.dì[d]:h.cum[d])}</b>`+(h.G?`<span>${k===1?'1 spesa':k+' spese'}</span><span>Totale fin qui <em>${fmt0(h.cum[d])}</em></span>`:`<span>In quel giorno <em>${fmt(h.dì[d])}</em></span>`)+(h.cmp?`<span>${Cap(meseNome(h.pv))} <em>${fmt0(h.pre[d])}</em></span><span>Differenza <em>${df>0?'+':df<0?'−':''}${fmt0(Math.abs(df))}</em></span>`:''),r.left+h.X(d),r.top+h.Y(h.G?h.dì[d]:h.cum[d]));}
 {const w=el('hgw'),qui=e=>{const r=w.getBoundingClientRect(),d=HG.ini+Math.floor((e.clientX-r.left-HG.pl)/HG.pw);return Math.max(HG.ini,Math.min(HG.T,d));};let giu=null;
   const su=e=>{const d=qui(e);if(d!==gSopra){gSopra=d;renderHero();}mostraGiorno(d);},via=()=>{if(gSopra!=null){gSopra=null;renderHero();}zitto();};
@@ -854,7 +885,7 @@ function renderUltime(){const ym=ymOggi(),b=el('hgiorno'),st=innerWidth<=1000,gg
   el('ultit').textContent=gg?Cap(giornoLungo(ym,gg)):'Ultime spese';el('tutte').textContent=gg?'Torna alle ultime':'Vedi tutte';
   el('ultime').innerHTML=u.map(m=>rigaMov(m,!gg)).join('')||`<p class="vuoto">${gg?'Nessuna spesa in questo giorno.':'Nessuna spesa registrata.'}</p>`;}
 // totali per categoria di un elenco di spese
-const perCat=a=>{const k={};a.forEach(m=>{const c=cls(m).categoria||'Senza categoria';k[c]=(k[c]||0)-m.importo;});return Object.entries(k).map(([k,v])=>({k,v})).filter(r=>Math.abs(r.v)>0.005).sort((x,y)=>y.v-x.v);};
+const perCat=a=>{const k={};a.forEach(m=>{const c=cls(m).categoria||'Senza categoria';k[c]=(k[c]||0)+peso(m);});return Object.entries(k).map(([k,v])=>({k,v})).filter(r=>Math.abs(r.v)>0.005).sort((x,y)=>y.v-x.v);};
 // quando scade il consenso di ogni banca (lo scrive il collegamento nel repository privato)
 let SCADE={},scadeAt=0;try{SCADE=JSON.parse(localStorage.getItem('spese_scade')||'{}');}catch(e){}
 async function ghScade(){if(Date.now()-scadeAt<10*60e3)return false;try{const r=await fetch(ghUrl('/contents/eb-sessioni.json'),{headers:ghH('application/vnd.github.raw+json'),cache:'no-store'});if(!r.ok)return false;scadeAt=Date.now();
@@ -897,8 +928,8 @@ function renderMov(){const [lo,hi]=limiti(),tutti=!FM.ym;
   el('mcarte').innerHTML=K.map(n=>`<button data-k="${esc(n)}" aria-pressed="${FM.carta===n}">${n==='Tutte'?'Tutte le carte':esc(n)}</button>`).join('');
   const q=FM.q.trim().toLowerCase(),V=S.mov.filter(m=>{if(!tutti&&!m.data.startsWith(FM.ym))return false;const c=cls(m);
     return (FM.tipo==='Tutti'||gruppo(c)===FM.tipo)&&(FM.carta==='Tutte'||(FM.carta==='Contanti'?m.conto==='Contanti':m.carta&&scopo(m)===FM.carta))&&(!q||[m.desc,nomeDi(m),chiDi(m,c),m.rif,m.contro,c.categoria,corto(c.categoria||'')].join(' ').toLowerCase().includes(q));});
-  const sp=a=>sum(a.map(m=>cls(m).tipo==='Spesa'?-m.importo:0)),nS=V.filter(m=>gruppo(cls(m))==='Spese').length,fuori=sum(V.map(m=>{const c=cls(m);return c.tipo==='Spesa'&&!mia(c)?-m.importo:0;}));
-  const altro=FM.tipo==='Entrate'||FM.tipo==='Spostamenti',com=sum(V.map(m=>cls(m).tipo==='Casa comune'?-m.importo:0));
+  const sp=a=>sum(a.map(m=>cls(m).tipo==='Spesa'?peso(m):0)),nS=V.filter(m=>m.importo<0&&gruppo(cls(m))==='Spese').length,fuori=sum(V.map(m=>{const c=cls(m);return c.tipo==='Spesa'&&!mia(c)?peso(m):0;}));
+  const altro=FM.tipo==='Entrate'||FM.tipo==='Spostamenti',com=sum(V.map(m=>cls(m).tipo==='Casa comune'?peso(m):0));
   el('msomma').innerHTML=`<div class="tot">${fmt(altro?sum(V.map(m=>Math.abs(m.importo))):sp(V))}</div><div class="muted">${altro?V.length+(V.length===1?' movimento':' movimenti'):nS+(nS===1?' spesa':' spese')+(fuori>0.005?`, di cui ${fmt(fuori)} che ti restituiscono`:'')+(com>0.005?`. Con la carta comune: ${fmt(com)}, a parte`:'')}</div>`;
   el('mcat').innerHTML=altro?'':`<div style="height:12px"></div>`+elencoCat(perCat(V.filter(m=>cls(m).tipo==='Spesa')).slice(0,8),null,'fc');
   const G=new Map();V.slice().reverse().forEach(m=>{if(!G.has(m.data))G.set(m.data,[]);G.get(m.data).push(m);});
@@ -930,14 +961,20 @@ function apriMov(id){const m=S.mov.find(x=>x.id===id);if(!m)return;editMov=m.id;
   el('mtitle').textContent=nomeDi(m);el('mamt').textContent=(m.importo>0?'+':'')+fmt(m.importo);el('mref').textContent=[nomeDi(m)!==m.desc?'Per la banca: '+m.desc:'',m.rif,m.contro].filter(Boolean).join(', ');
   const spesa=c.tipo==='Spesa'||c.tipo==='Casa comune',cats=S.cfg.cats.map(k=>chip(corto(k[0]),'c|'+k[0],spesa&&c.categoria===k[0])).join('');
   const alt=chip('Spostamento tra conti','t|Giroconto',c.tipo==='Giroconto'),E=c.tipo==='Entrata extra';
-  const an=c.categoria===AN&&(spesa||E),chi=an?chiDi(m,c):'';
-  el('mscelte').innerHTML=(an?`<h3>${E?'Chi te li ha ridati':'Chi deve ridarteli'}</h3><div class="chips">${nomiNoti().map(n=>chip(n,'p|'+n,chiave(n)===chiave(chi))).join('')}</div><div class="nuovo"><input id="mchi" autocomplete="off" aria-label="Nome" placeholder="${nomiNoti().length?'Un altro nome':'Scrivi il nome'}"><button class="b" data-nuovo>Salva</button></div>`:'')+(m.importo>0?`<h3>Che entrata è</h3><div class="chips">${chip('Stipendio','t|Stipendio',c.tipo==='Stipendio')+chip('Rimborso di un anticipo','e|'+AN,E&&c.categoria===AN)+chip('Regalo ricevuto','e|Regalo ricevuto',E&&c.categoria==='Regalo ricevuto')+chip('Altra entrata','e|',E&&c.categoria!==AN&&c.categoria!=='Regalo ricevuto')+alt}</div><details ${spesa?'open':''}><summary>È il rimborso di un acquisto</summary><div class="chips">${cats}</div></details>`:
+  const R=resi(),rp=R.di.get(m.id),dm=d=>new Date(d+'T12:00').toLocaleDateString('it-IT',{day:'numeric',month:'long'}),acq=m.importo>0&&!m.manuale?acquistiPer(m):[];
+  const an=c.categoria===AN&&(spesa||E)&&!rp,chi=an?chiDi(m,c):'';
+  el('mscelte').innerHTML=(an?`<h3>${E?'Chi te li ha ridati':'Chi deve ridarteli'}</h3><div class="chips">${nomiNoti().map(n=>chip(n,'p|'+n,chiave(n)===chiave(chi))).join('')}</div><div class="nuovo"><input id="mchi" autocomplete="off" aria-label="Nome" placeholder="${nomiNoti().length?'Un altro nome':'Scrivi il nome'}"><button class="b" data-nuovo>Salva</button></div>`:'')+(m.importo>0?`<h3>Che entrata è</h3><div class="chips">${chip('Stipendio','t|Stipendio',c.tipo==='Stipendio')+chip('Rimborso di un anticipo','e|'+AN,E&&c.categoria===AN)+chip('Regalo ricevuto','e|Regalo ricevuto',E&&c.categoria==='Regalo ricevuto')+chip('Altra entrata','e|',E&&c.categoria!==AN&&c.categoria!=='Regalo ricevuto')+alt}</div><h3>${rp?'È il reso di questo acquisto':'È il reso di un acquisto'}</h3><div class="chips">${acq.map(p=>chip(`${nomeDi(p)}, ${dm(p.data)}, ${fmt(-p.importo)}`,'r|'+p.id,rp===p)).join('')}</div><details ${spesa&&!rp?'open':''}><summary>${acq.length?'L\'acquisto non è in elenco':'Scegli la categoria dell\'acquisto'}</summary><div class="chips">${S.cfg.cats.map(k=>chip(corto(k[0]),'c|'+k[0],spesa&&!rp&&c.categoria===k[0])).join('')}</div></details>`:
     `<h3>Categoria</h3><div class="chips">${cats}</div><h3>Non è una spesa</h3><div class="chips">${alt+chip('Investimento','t|Investimento',c.tipo==='Investimento')}</div>`);
-  el('mnota').textContent=m.manuale?'':'La categoria vale anche per gli altri movimenti con lo stesso nome.';el('mdel').classList.toggle('hide',!m.manuale);if(!el('mdlg').open)el('mdlg').showModal();el('mdlg').scrollTop=0;}
+  el('mnota').textContent=rp?'Il reso e l\'acquisto si annullano: non conta come entrata.':R.su.has(m.id)?`Reso: ti hanno ridato ${fmt(R.su.get(m.id))}. Nelle spese ${peso(m)<0.005?'non conta più':'conta '+fmt(peso(m))}.`:m.manuale||m.importo>0?'':'La categoria vale anche per gli altri movimenti con lo stesso nome.';el('mdel').classList.toggle('hide',!m.manuale);if(!el('mdlg').open)el('mdlg').showModal();el('mdlg').scrollTop=0;}
+// acquisti a cui può riferirsi un accredito: prima quello collegato, poi lo stesso negozio, poi la cifra più vicina
+function acquistiPer(m){const R=resi(),rp=R.di.get(m.id),neg=rimborsabile(cls0(m)),v=p=>p===rp?99:somiglia(m,p,neg);
+  return S.mov.filter(p=>p===rp||acquisto(p)&&p.data<=m.data&&-p.importo-(R.su.get(p.id)||0)>=m.importo-0.005).map(p=>[p,v(p)]).sort((a,b)=>b[1]-a[1]||b[0].importo-a[0].importo).slice(0,6).map(x=>x[0]);}
 function segnaChi(m,n){n=nomeGiusto(n);if(!n)return;const v=m.manuale&&daContanti(m);m.chi=n;if(v)m.desc=m.desc.replace(v,()=>n);el('mdlg').close();save();render();msg(frasePers(n));}
 el('mscelte').onkeydown=e=>{const m=movAperto();if(e.key==='Enter'&&e.target.id==='mchi'&&m){e.preventDefault();segnaChi(m,e.target.value);}};
 el('mscelte').onclick=e=>{const b=e.target.closest('[data-s]'),m=movAperto();if(m&&e.target.closest('[data-nuovo]')){if(el('mchi').value.trim())segnaChi(m,el('mchi').value);else el('mchi').focus();return;}if(!b||!m)return;const i=b.dataset.s.indexOf('|'),k=b.dataset.s.slice(0,i),v=b.dataset.s.slice(i+1),c=cls(m);
   if(k==='p')return segnaChi(m,v);
+  if(k==='r'){m.reso=v;delete m.manTipo;delete m.manCat;save();render();el('mdlg').close();msg('Reso collegato all\'acquisto.');return;}
+  if(m.importo>0&&!m.manuale){m.reso='';if(k==='c'){m.manTipo='Spesa';m.manCat=v;save();render();el('mdlg').close();msg('Salvato.');return;}}
   if(k==='c'){if(v!==c.categoria||gruppo(c)!=='Spese'){if(!m.manuale){S.cfg.regole[normKey(m.desc)]=v;S.mov.forEach(x=>{if(!x.manuale&&!x.manTipo&&normKey(x.desc)===normKey(m.desc))delete x.manCat;});}m.manCat=v;if(c.tipo!=='Spesa')m.manTipo=c.tipo==='Casa comune'?'Casa comune':'Spesa';}}
   else if(k==='e'){m.manTipo='Entrata extra';m.manCat=v;}
   else{m.manTipo=v;m.manCat='';}
@@ -970,7 +1007,7 @@ function renderAnalisi(){const [lo,hi]=limiti(),anno=FA.modo==='anno';
   if(anno){const n=R.M.filter((m,j)=>m.pers>0.005).length;
     el('acat').innerHTML=`<div class="et">Spese personali nel ${y}</div><div class="num m">${grande(M.pers)}</div><div class="conf" style="min-height:0;padding-bottom:12px">${n>1?'In media '+fmt0(M.pers/n)+' al mese':''}</div>`+
       elencoCat(K.map(k=>({k,v:sum(R.cat[k])})).filter(r=>Math.abs(r.v)>0.005).sort((a,b)=>b.v-a.v),k=>R.cat[k].map((v,j)=>Math.abs(v)>0.005?`<button class="r" data-apri="${y}-${p2(j+1)}"><span>${MESI[j]}</span><span>${fmt(v)}</span></button>`:'').join(''));
-  }else{const ym=FA.ym,g=ym===ymOggi()?new Date().getDate():31,pv=ymPiu(ym,-1),ok=intero(pv),sp=speseDi(ym),pp=ok?speseDi(pv):[],cp={};pp.filter(m=>+m.data.slice(8)<=g).forEach(m=>{const k=cls(m).categoria||'Senza categoria';cp[k]=(cp[k]||0)-m.importo;});
+  }else{const ym=FA.ym,g=ym===ymOggi()?new Date().getDate():31,pv=ymPiu(ym,-1),ok=intero(pv),sp=speseDi(ym),pp=ok?speseDi(pv):[],cp={};pp.filter(m=>+m.data.slice(8)<=g).forEach(m=>{const k=cls(m).categoria||'Senza categoria';cp[k]=(cp[k]||0)+peso(m);});
     el('acat').innerHTML=`<div class="et">Speso a ${meseNome(ym)}</div><div class="num m">${grande(M.pers)}</div><div class="conf" style="padding-bottom:12px">${fraseConfronto(ym,g)}</div>`+
       elencoCat(K.map(k=>({k,v:R.cat[k][i],nota:ok?`${meseNome(pv)} ${fmt0(cp[k]||0)}`:''})).filter(r=>Math.abs(r.v)>0.005).sort((a,b)=>b.v-a.v),k=>sp.filter(m=>(cls(m).categoria||'Senza categoria')===k).reverse().map(m=>rigaMov(m,true)).join(''));}
   // colonna a lato
