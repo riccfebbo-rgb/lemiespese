@@ -604,6 +604,9 @@ function isDupe(m,x){return x.conto===m.conto&&Math.abs(x.importo-m.importo)<0.0
 async function ghBanca(){try{const r=await fetch(ghUrl('/contents/banca/movimenti.json'),{headers:{...ghH('application/vnd.github.raw+json'),...(bancaEtag?{'If-None-Match':bancaEtag}:{})},cache:'no-store'});
   if(r.status===304||!r.ok)return false;bancaEtag=r.headers.get('ETag')||'';const j=await r.json();
   S.saldiBanca=j.saldi||{};let n=0;const ids=new Set(S.mov.map(m=>m.id)),del=new Set(S.eliminati||[]),d0=INIZIO();
+  {const F=new Map((j.movimenti||[]).map(m=>[m.id,m]));S.mov=S.mov.filter(x=>{if(x.fonte!=='banca')return true;const f=F.get(x.id);
+    if(!f)return !x.sospeso; // un movimento in sospeso sparito dalla banca è stato annullato
+    if(x.sospeso||f.sospeso){x.importo=f.importo;x.data=f.data;x.desc=f.desc;if(f.sospeso)x.sospeso=true;else delete x.sospeso;}return true;});}
   for(const m of j.movimenti||[]){if(!m.data||m.data<d0||ids.has(m.id)||del.has(m.id))continue;
     if(S.mov.some(x=>x.fonte!=='banca'&&!x.manuale&&isDupe(m,x)))continue;
     S.mov.push(m);ids.add(m.id);n++;}
@@ -1033,7 +1036,7 @@ function renderMov(y){
   const sp=sum(rows.map(m=>{const c=cls(m);return c.tipo==='Spesa'?-m.importo:0;}));
   document.getElementById('movt').innerHTML=(rows.length?`<div class="sum"><span>${rows.length} movimenti</span><span>spese: <b>${fmt(sp)}</b></span></div>`:'<p class="muted">Nessun movimento.</p>')+
    Object.entries(groups).map(([d,arr])=>`<div class="day">${dayLab(d)}</div>`+arr.map(m=>{const c=cls(m);const cl=c.tipo==='Giroconto'||c.tipo==='Investimento'?'gc':(m.importo>0?'in':'');
-     return `<div class="tx" data-id="${esc(m.id)}"><div class="av">${emo(c)}</div><div class="t"><b>${esc(m.desc)}</b><small>${esc(c.categoria||c.tipo)} · ${esc(m.conto)}${m.carta?' · '+esc(scopo(m)):''}</small></div><div class="a ${cl}">${m.importo>0?'+':''}${fmt(m.importo)}${c.tipo!=='Spesa'?`<small>${esc(c.tipo)}</small>`:''}</div></div>`;}).join('')).join('');
+     return `<div class="tx" data-id="${esc(m.id)}"><div class="av">${emo(c)}</div><div class="t"><b>${esc(m.desc)}</b><small>${m.sospeso?"in sospeso · ":""}${esc(c.categoria||c.tipo)} · ${esc(m.conto)}${m.carta?' · '+esc(scopo(m)):''}</small></div><div class="a ${cl}">${m.importo>0?'+':''}${fmt(m.importo)}${c.tipo!=='Spesa'?`<small>${esc(c.tipo)}</small>`:''}</div></div>`;}).join('')).join('');
 }
 let editMov=null;
 document.getElementById('movt').addEventListener('click',e=>{const el=e.target.closest('.tx');if(!el)return;const m=S.mov.find(x=>x.id===el.dataset.id);if(!m)return;editMov=m;const c=cls(m);
