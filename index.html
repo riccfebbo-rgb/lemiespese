@@ -92,6 +92,9 @@ button.r{min-height:44px}
 .cat .den{padding:0 0 10px 53px}.cat .den .ic{display:none}.cat .den .tx{min-height:48px}
 .striscia{display:flex;gap:2px;height:14px;border-radius:99px;overflow:hidden;margin:2px 0 8px}.striscia i{display:block;min-width:4px}
 .ob{border-top:1px solid var(--line);padding:12px 0}.ob .ba{height:9px;border-radius:99px;background:var(--soft);overflow:hidden;margin:8px 0 10px}.ob .ba i{background:var(--acc)}
+#posso{padding-bottom:6px}#posso .leg{margin-bottom:6px}#posso .leg b{font-weight:600;color:var(--ink)}#posso .r small{display:block;margin-top:2px;font-size:13px;color:var(--ink2);font-weight:400}#posso button.r>:last-child{color:var(--acctxt)}#posso .muted{margin:8px 0}
+.quota{margin:0 0 12px;font-size:14px;line-height:1.45;color:var(--ink2)}.quota b{font-weight:620}.quota b:not([class]){color:var(--ink)}
+@media (min-width:1001px){.g2.pari:has(#posso details[open]){align-items:start}}
 /* pulsanti, campi, tabelle */
 .b,.g{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:0 18px;border-radius:999px;font-size:14.5px;font-weight:600;cursor:pointer;white-space:nowrap;transition:transform .12s var(--spring)}
 .b{text-decoration:none;border:0;background:var(--btn);color:var(--btnink)}.g{border:1px solid var(--line2);background:var(--card);color:var(--ink);font-weight:560}.b:active,.g:active,.tabadd:active{transform:scale(.96)}
@@ -172,7 +175,7 @@ main section.entra>*{animation:rise .45s var(--ease) both}main section.entra>:nt
   <div class="g2 pari">
     <div class="hero" id="hero"><div class="htop"><div><div class="et" id="hl"></div><div class="num" id="hv"></div><div class="conf" id="hc"></div></div><div class="seg" id="hmodo" role="group" aria-label="Tipo di grafico"></div></div>
       <div class="graf" id="hgw" tabindex="0" role="slider" aria-label="Scegli un giorno del mese"><svg id="hg" aria-hidden="true"></svg></div><div id="hgiorno"></div></div>
-    <div class="col"><div class="col hide" id="alerts"></div><div class="card" id="saldi"></div></div>
+    <div class="col"><div class="card hide" id="posso"></div><div class="col hide" id="alerts"></div><div class="card" id="saldi"></div></div>
   </div>
   <div class="g2"><div class="card lista"><div class="testa"><h2 id="ultit">Ultime spese</h2><button class="link" id="tutte">Vedi tutte</button></div><div id="ultime"></div></div>
     <div class="card" id="hcat"></div></div>
@@ -233,6 +236,7 @@ main section.entra>*{animation:rise .45s var(--ease) both}main section.entra>:nt
   <label for="gn">Nome</label><input id="gn" required placeholder="es. Vacanze estate">
   <label for="gt">Cifra da raggiungere (€)</label><input id="gt" required inputmode="decimal">
   <label for="gs">Già messi da parte (€)</label><input id="gs" inputmode="decimal" value="0">
+  <label for="gd">Entro quando (facoltativo)</label><input type="date" id="gd">
   <div style="margin-top:14px;display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button class="g" value="del" formnovalidate id="gdel">Elimina</button><button class="g" value="cancel" formnovalidate>Annulla</button><button class="b" value="ok">Salva</button></div>
 </form></dialog>
 <dialog id="dlg"><form method="dialog" id="cashf">
@@ -696,14 +700,24 @@ document.addEventListener('change',e=>{const t=e.target;
 let editGoal=null;
 function renderGoals(){const G=S.obiettivi||[];
   document.getElementById('goals').innerHTML=G.length?G.map((g,i)=>{const pc=g.target>0?Math.min(100,g.salvato/g.target*100):0;
-    return `<div class="ob"><div class="testa" style="padding:0"><b>${esc(g.nome)}</b><span class="muted">${fmt0(g.salvato)} di ${fmt0(g.target)}</span></div><div class="ba"><i style="width:${pc}%"></i></div><div class="azioni" style="margin:0"><button class="g" data-gadd="${i}">Aggiungi</button><button class="g" data-gsub="${i}">Togli</button><button class="link" data-gedit="${i}">Modifica</button>${pc>=100?'<b class="pos" style="align-self:center">Raggiunto!</b>':''}</div></div>`;}).join(''):'<p class="muted">Nessun obiettivo. Creane uno, per esempio "Vacanze".</p>';}
+    return `<div class="ob"><div class="testa" style="padding:0"><b>${esc(g.nome)}</b><span class="muted">${fmt0(g.salvato)} di ${fmt0(g.target)}</span></div><div class="ba"><i style="width:${pc}%"></i></div>${pc<100?unito(fraseObiettivo(g)):''}<div class="azioni" style="margin:0"><button class="g" data-gadd="${i}">Aggiungi</button><button class="g" data-gsub="${i}">Togli</button><button class="link" data-gedit="${i}">Modifica</button>${pc>=100?'<b class="pos" style="align-self:center">Raggiunto!</b>':''}</div></div>`;}).join('')+unito(riepObiettivi()):'<p class="muted">Nessun obiettivo. Creane uno, per esempio "Vacanze": se metti una data, ti dico quanto mettere via ogni mese.</p>';}
+// quanti mesi pieni mancano alla data (almeno uno) e quanto serve ogni mese
+const unito=t=>t.replace(/(\d) €/g,'$1\u00a0€'); // la cifra non va mai a capo senza il suo €
+const quotaObiettivo=g=>{const o=iso(new Date()),d=g.entro;if(!d||d<o||!(g.target>g.salvato))return null;
+  const n=Math.max(1,(+d.slice(0,4)-+o.slice(0,4))*12+ +d.slice(5,7)-+o.slice(5,7)-(+d.slice(8)<+o.slice(8)&&d.slice(8)<giorniIn(d.slice(0,7))?1:0));return {n,v:(g.target-g.salvato)/n};};
+const dataLunga=d=>{const n=+d.slice(8);return (n===1?'1º':n)+' '+meseNome(d.slice(0,7))+' '+d.slice(0,4);};
+function fraseObiettivo(g){if(!g.entro)return '';const q=quotaObiettivo(g);
+  return q?`<p class="quota">Metti via <b>${fmt0(Math.ceil(q.v))} al mese</b> ${q.n===1?'per un mese':`per ${q.n} mesi`}, entro il ${dataLunga(g.entro)}.</p>`:`<p class="quota">La data (${dataLunga(g.entro)}) è passata e mancano ${fmt0(g.target-g.salvato)}. Spostala da Modifica.</p>`;}
+// gli obiettivi con una data stanno dentro la cifra da mettere da parte?
+function riepObiettivi(){const t=Math.ceil(sum((S.obiettivi||[]).map(g=>(quotaObiettivo(g)||{v:0}).v))),Q=quantoPosso();if(!t||!Q)return '';const d=Math.round(Q.risp)-t;
+  return `<p class="quota" style="border-top:1px solid var(--line);padding-top:12px">In tutto servono <b>${fmt0(t)} al mese</b> e tu ne metti da parte ${fmt0(Q.risp)}: `+(d>=0?`<b class="pos">ci stai</b>${d>0?`, ne avanzano ${fmt0(d)}`:''}.`:`<b class="neg">mancano ${fmt0(-d)}</b>. Sposta una data in avanti o alza la cifra da mettere da parte in Home.`)+'</p>';}
 function openGoal(i){editGoal=i;const g=i==null?{nome:'',target:'',salvato:0}:S.obiettivi[i];document.getElementById('gtitle').textContent=i==null?'Nuovo obiettivo':'Modifica obiettivo';
-  document.getElementById('gn').value=g.nome;document.getElementById('gt').value=g.target;document.getElementById('gs').value=g.salvato;document.getElementById('gdel').style.display=i==null?'none':'';document.getElementById('gdlg').showModal();}
+  document.getElementById('gn').value=g.nome;document.getElementById('gt').value=String(g.target).replace('.',',');document.getElementById('gs').value=String(g.salvato).replace('.',',');document.getElementById('gd').value=g.entro||'';document.getElementById('gdel').style.display=i==null?'none':'';document.getElementById('gdlg').showModal();}
 document.getElementById('addgoal').onclick=()=>openGoal(null);
 const pnum=s=>parseFloat(String(s).replace(/\./g,'').replace(',','.'));
 document.getElementById('gdlg').addEventListener('close',()=>{const v=document.getElementById('gdlg').returnValue;S.obiettivi=S.obiettivi||[];
   if(v==='del'&&editGoal!=null){S.obiettivi.splice(editGoal,1);}
-  else if(v==='ok'){const g={nome:document.getElementById('gn').value.trim(),target:pnum(document.getElementById('gt').value)||0,salvato:pnum(document.getElementById('gs').value)||0};if(!g.nome)return;if(editGoal==null)S.obiettivi.push(g);else S.obiettivi[editGoal]=g;}
+  else if(v==='ok'){const g={nome:document.getElementById('gn').value.trim(),target:pnum(document.getElementById('gt').value)||0,salvato:pnum(document.getElementById('gs').value)||0,entro:document.getElementById('gd').value||null};if(!g.nome)return;if(editGoal==null)S.obiettivi.push(g);else S.obiettivi[editGoal]=g;}
   else return; save();renderGoals();});
 document.getElementById('goals').addEventListener('click',e=>{const t=e.target;let i,sg;
   if(t.dataset.gedit)return openGoal(+t.dataset.gedit);
@@ -851,7 +865,7 @@ function renderHero(){const oggi=new Date(),ym=ymOggi(),T=oggi.getDate(),N=giorn
   const cur=speseDi(ym),prev=cmp?speseDi(pv):[],modo=gModo||(cmp?'totale':'giorni'),G=modo==='giorni';if(gGiorno!=null&&(gGiorno>T||gGiorno<ini))gGiorno=null;
   el('hl').textContent='Speso a '+meseNome(ym);el('hv').innerHTML=grande(finoA(cur,T));el('hc').innerHTML=fraseConfronto(ym,T).replace(/ €/g,'\u00a0€');
   el('hmodo').innerHTML=[['giorni','Ogni giorno'],['totale','Totale']].map(([k,l])=>`<button data-k="${k}" aria-pressed="${modo===k}">${l}</button>`).join('');
-  const s=el('hg'),W=s.clientWidth||340;let H=W>800?300:W>480?230:190;if(gSopra!=null&&HG)H=HG.H;else if(innerWidth>1000){s.style.height='0px';H=Math.round(Math.max(H,Math.min(440,el('hero').getBoundingClientRect().bottom-el('hero').querySelector('.htop').getBoundingClientRect().bottom-30)));}
+  const s=el('hg'),W=s.clientWidth||340;let H=W>800?300:W>480?230:190;if(gSopra!=null&&HG)H=HG.H;else if(innerWidth>1000&&pAperto&&HG)H=HG.H;else if(innerWidth>1000){s.style.height='0px';H=Math.round(Math.max(H,Math.min(620,el('hero').getBoundingClientRect().bottom-el('hero').querySelector('.htop').getBoundingClientRect().bottom-30)));}
   const pl=W>480?52:42,base=H-28,top=14,n=N-ini+1,pw=(W-pl)/n;
   const dì=[],cum=[],pre=[];for(let d=1;d<=N;d++){dì[d]=sum(cur.filter(m=>+m.data.slice(8)===d).map(peso));cum[d]=finoA(cur,d);pre[d]=cmp?finoA(prev,d):0;}
   const mx=Math.max(10,...(G?dì.slice(1):cum.slice(1).concat(pre.slice(1)))),u=passo(mx),alto=Math.ceil(mx/u)*u,X=d=>pl+pw*(d-ini+.5),Y=q=>base-Math.max(0,q)/alto*(base-top);
@@ -914,12 +928,50 @@ function avvisi(){const oggi=new Date(),ld=lastData(),A=[],banca=Object.keys(S.s
   if(sn.length){const m=sn[sn.length-1],v=esc(nomeDi(m))+', '+esc(fmt(Math.abs(m.importo)));a(m.importo<0?'Chi deve ridarti questi soldi?':'Chi ti ha ridato questi soldi?',v+(sn.length>1?`. Senza nome in tutto: ${sn.length}`:''),`<button class="b" data-apm="${esc(m.id)}">Segna il nome</button>`);}
   const rate=S.mov.filter(m=>m.data.startsWith(ym)&&cls(m).categoria==="Pagamenti a rate (Klarna, PayPal…)");if(rate.length)a('Acquisti a rate: '+esc(fmt(-sum(rate.map(m=>m.importo)))),(rate.length===1?'1 rata pagata':rate.length+' rate pagate')+' questo mese.');
   return A;}
+// ---------- quanto posso ancora spendere
+// stipendio di un mese normale, meno PAC e risparmio = quanto c'è per le spese personali; da lì si toglie lo speso e ciò che deve ancora arrivare
+const mediana=a=>{const b=a.slice().sort((x,y)=>x-y),n=b.length;return n?(b[(n-1)>>1]+b[n>>1])/2:0;};
+const RATE="Pagamenti a rate (Klarna, PayPal…)",FISSE=["Abbonamenti e servizi digitali","Telefono e Internet","Bollette (luce, gas, acqua)"];
+const speseIn=(ym,cc)=>sum(speseDi(ym).filter(m=>cc.includes(cls(m).categoria)).map(peso));
+function mesiInteri(){const i=INIZIO(),o=[];for(let ym=ymPiu(i.slice(0,7),i.slice(8)==='01'?0:1);ym<ymOggi();ym=ymPiu(ym,1))o.push(ym);return o.slice(-6);}
+// le rate del mese scorso non ancora ripassate: la stessa cifra torna al massimo tre volte
+function rateInArrivo(ym){const R=S.mov.filter(m=>m.importo<0&&cls(m).categoria===RATE&&peso(m)>0),qui=R.filter(m=>m.data.startsWith(ym)),ug=(a,b)=>Math.abs(a.importo-b.importo)<0.05;let t=0;
+  for(const m of R.filter(m=>m.data.startsWith(ymPiu(ym,-1)))){const j=qui.findIndex(x=>ug(x,m));if(j>=0)qui.splice(j,1);else if(R.filter(x=>x.data<=m.data&&ug(x,m)).length<3)t-=m.importo;}return t;}
+function quantoPosso(){const B=S.buste.slice().sort((a,b)=>a.anno-b.anno||a.mese-b.mese).slice(-6);if(!B.length)return null;
+  const q=S.cfg.quota||{},pi=S.cfg.piano||{},stip=mediana(B.map(b=>b.netto-b.rimborsi)),E=(S.etf||[]).filter(e=>e.importo>0).sort((a,b)=>a.data<b.data?-1:1),casa=+(S.cfg.casa||{}).quota||0;
+  const pac=q.pac??Math.round(mediana(E.slice(-3).map(e=>e.importo))),MI=mesiInteri(),veri=MI.length>=2;
+  // la quota casa è fissa: si toglie dalla media e si rimette per intero
+  const tipica=(veri?mediana(MI.map(m=>sum(speseDi(m).map(peso))-speseIn(m,[CASA]))):(+pi.personale||0)+(+pi.abbonamenti||0)+(+pi.bollette||0))+casa;
+  const proposta=Math.max(0,Math.floor((stip-pac-tipica*(veri?.95:1))/10)*10),risp=q.risparmio??proposta,mese=stip-pac-risp;
+  const o=new Date(),ym=ymOggi(),N=giorniIn(ym),T=o.getDate(),i=INIZIO(),ini=i.slice(0,7)===ym?Math.min(+i.slice(8),T):1,k=(N-ini+1)/N;
+  const speso=sum(speseDi(ym).map(peso)),fisse=(veri?sum(MI.map(m=>speseIn(m,FISSE)))/MI.length:(+pi.abbonamenti||0)+(+pi.bollette||0))*k;
+  const arrivo=Math.max(0,fisse-speseIn(ym,FISSE))+rateInArrivo(ym)+(ini===1?Math.max(0,casa-speseIn(ym,[CASA])):0);
+  return {stip,pac,tipica,veri,n:MI.length,proposta,risp,mia:q.risparmio!=null,mese,ym,N,ini,k,speso,arrivo,resta:mese*k-speso-arrivo,giorni:N-T+1};}
+let pAperto=false;
+function renderPosso(){const Q=quantoPosso(),b=el('posso');b.classList.toggle('hide',!Q);if(!Q)return;
+  const su=Q.resta<-0.5,v=Math.abs(Q.resta),gg=Math.floor(v/Q.giorni),mn=meseNome(Q.ym),art=`${Q.N} ${mn}`,i=INIZIO(),pal=c=>`<i style="background:var(--${c})"></i>`;
+  const quando=meseNome(ymPiu(i.slice(0,7),i.slice(8)==='01'?2:3)),stima=Q.veri?'':`Per ora è una stima: ho i movimenti solo dal ${+i.slice(8)} ${meseNome(i.slice(0,7))}. Da ${quando} userò i tuoi mesi veri.`;
+  const tasto=(k,l,s,x)=>`<button class="r" data-quota="${k}"><span>${l}<small>${s}</small></span><span>${x}</span></button>`;
+  b.innerHTML=unito(`<div class="et">${su?'Hai superato la cifra di '+mn:'Puoi ancora spendere'}</div><div class="num m${su?' neg':''}">${fmt0(v).replace(' €','<small>\u2009€</small>')}</div>`+
+    `<div class="conf" style="min-height:0;margin-bottom:12px">${su?'Quello che spendi da qui in poi si toglie dai soldi da mettere da parte.':`fino al ${art}${gg>0?`, circa <b>${fmt0(gg)} al giorno</b>`:''}`}</div>`+
+    `<div class="striscia" aria-hidden="true">${[[Q.speso,'exp'],[Q.arrivo,'exp2'],[Math.max(0,Q.resta),'acc']].filter(x=>x[0]>0.5).map(x=>`<i style="flex:${x[0]};background:var(--${x[1]})"></i>`).join('')}</div>`+
+    `<div class="leg"><span>${pal('exp')}Spesi <b>${fmt0(Q.speso)}</b></span>${Q.arrivo>0.5?`<span>${pal('exp2')}In arrivo <b>${fmt0(Q.arrivo)}</b></span>`:''}</div>`+(stima?`<p class="muted">${stima}</p>`:'')+
+    `<details ${pAperto?'open':''}><summary>Come si calcola</summary>`+R1('Stipendio di un mese normale',fmt0(Q.stip))+
+    tasto('risparmio','Da mettere da parte ogni mese',Q.mia?`scelta da te, io propongo ${fmt0(Q.proposta)}`:'proposta da me, tocca per cambiarla','−'+fmt0(Q.risp))+tasto('pac','PAC ogni mese','tocca per cambiarlo','−'+fmt0(Q.pac))+
+    R1(Q.ini>1?'Per le spese di un mese intero':'Per le spese del mese',fmt0(Q.mese),'forte')+(Q.ini>1?R1(`Per i ${Q.N-Q.ini+1} giorni dal ${Q.ini} al ${art}`,fmt0(Q.mese*Q.k)):'')+
+    R1('Già spesi',(Q.speso>=.5?'−':'')+fmt0(Q.speso))+R1('Abbonamenti, bollette e rate in arrivo (stima)',(Q.arrivo>=.5?'−':'')+fmt0(Q.arrivo))+
+    `<p class="muted">Propongo ${fmt0(Q.proposta)} perché ${Q.veri?`negli ultimi ${Q.n} mesi interi hai speso di solito ${fmt0(Q.tipica)} al mese, e provo a tenerti un 5% sotto`:`parto da circa ${fmt0(Q.tipica)} di spese personali al mese`}. Trasferte e anticipi non contano, perché ti tornano indietro. Tredicesima, regali e altre entrate restano fuori: sono risparmio in più.</p></details>`);}
+el('posso').addEventListener('toggle',e=>{pAperto=e.target.open;renderHero();},true);
+el('posso').addEventListener('click',e=>{const b=e.target.closest('[data-quota]');if(!b)return;const Q=quantoPosso(),k=b.dataset.quota,r=k==='risparmio',max=Q.stip-(r?Q.pac:Q.risp);
+  const metti=v=>{S.cfg.quota={...S.cfg.quota,[k]:v};save();render();};
+  chiedi(r?'Da mettere da parte':'PAC',r?`Quanto ogni mese, oltre al PAC (€). Proposta: ${fmt0(Q.proposta)}`:'Quanto ogni mese (€)',Math.round((r?Q.risp:Q.pac)*100)/100,t=>{const v=pnum(t);if(!(v>=0))return msg('Scrivi una cifra valida.');if(v>max)return msg(`Non può superare ${fmt0(Math.floor(max))}: è quello che resta dello stipendio.`);metti(v);},
+    (S.cfg.quota||{})[k]!=null?()=>metti(null):null,false,r?'Usa la proposta':'Calcola da solo');});
 function renderMese(){
   const A=avvisi();el('alerts').innerHTML=A.join('');el('alerts').classList.toggle('hide',!A.length);
   const C=contiOggi(),an=daRiavere(),PP=perPersona().filter(p=>p.n&&Math.abs(p.resta)>0.5),chiSub=PP.map(p=>`<small class="chi">${esc(p.n)}: ${p.resta>0?fmt(p.resta):fmt(-p.resta)+' in più'}</small>`).join('');
   el('saldi').innerHTML=`<div class="testa"><h2>Sui conti</h2>${C.length?`<span class="tot">${fmt(sum(C.map(c=>c[1])))}</span>`:''}</div>`+(C.map(([l,v])=>R1(esc(l),fmt(v))).join('')||'<p class="muted">In attesa dei saldi dalla banca.</p>')+
     (Math.abs(an)>0.5||PP.length?`<button class="r" data-vedian><span>${an>0?'Anticipi da riavere (fuori dal totale)':'Anticipi ricevuti in più'}${chiSub}</span><span>${fmt(Math.abs(an))}</span></button>`:'');
-  renderHero();renderUltime();
+  renderPosso();renderHero();renderUltime();
   el('hcat').innerHTML=`<div class="testa" style="align-items:center;padding-bottom:4px"><h2>Dove vanno</h2><button class="link" data-vai="riep">Apri Analisi</button></div>`+elencoCat(perCat(speseDi(ymOggi())).slice(0,6),null,'hc');}
 
 // ---------- Movimenti
@@ -1063,7 +1115,7 @@ el('v-pat').addEventListener('click',e=>{const p=e.target.closest('[data-p]'),a=
   if(a){const j=+a.dataset.alt,x=S.cfg.altriInv[j];chiedi(x.nome||'Investimento','Valore di oggi (€)',x.valore??'',t=>{const v=pnum(t),x=(S.cfg.altriInv||[])[j];if(!x)return;if(!(v>=0))return msg('Scrivi una cifra valida.');x.valore=v;x.data=iso(new Date());save();renderPat();},()=>{S.cfg.altriInv.splice(j,1);save();renderPat();});}});
 // finestra con un solo campo
 let chiediOk=null,chiediDel=null;
-function chiedi(tit,lab,val,ok,del,testo){el('atit').textContent=tit;el('alab').textContent=lab;const i=el('aval');i.inputMode=testo?'text':'decimal';i.placeholder=testo?'':'0,00';i.value=typeof val==='number'?String(val).replace('.',','):val;chiediOk=ok;chiediDel=del;el('adel').classList.toggle('hide',!del);el('adlg').returnValue='';el('adlg').showModal();i.select();}
+function chiedi(tit,lab,val,ok,del,testo,delTxt){el('adel').textContent=delTxt||'Elimina';el('adel').classList.toggle('neg',!delTxt);el('atit').textContent=tit;el('alab').textContent=lab;const i=el('aval');i.inputMode=testo?'text':'decimal';i.placeholder=testo?'':'0,00';i.value=typeof val==='number'?String(val).replace('.',','):val;chiediOk=ok;chiediDel=del;el('adel').classList.toggle('hide',!del);el('adlg').returnValue='';el('adlg').showModal();i.select();}
 el('adlg').addEventListener('close',()=>{const r=el('adlg').returnValue;if(r==='ok'&&chiediOk)chiediOk(el('aval').value);else if(r==='del'&&chiediDel)chiediDel();chiediOk=chiediDel=null;});
 
 // ---------- navigazione
