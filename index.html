@@ -562,6 +562,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 // ricarica da isybank alla carta cointestata: stessa riga "Ricarica Revolut" della ricarica personale.
 // È la quota casa se l'importo è uguale alla quota fissa e sul Revolut personale non è arrivata una ricarica uguale (±3 giorni).
 // prelievo al bancomat: i soldi passano nel portafoglio (le spese in contanti si registrano a parte)
+function isVersamento(m){return m.conto==='isybank'&&m.importo>0&&/versamento contant/i.test(m.desc);}
 function isPrelievo(m){return m.conto!=='Contanti'&&m.importo<0&&/prelievo|prelevamento|cash withdrawal|\bATM\b|bancomat/i.test(m.desc);}
 let _qc={k:null,ids:new Set()};
 function quoteCasaIds(){const q=S.cfg.casa&&+S.cfg.casa.quota;const k=q+'|'+S.mov.length+'|'+S.modificato;if(_qc.k===k)return _qc.ids;const ids=new Set();
@@ -572,7 +573,7 @@ function quoteCasaIds(){const q=S.cfg.casa&&+S.cfg.casa.quota;const k=q+'|'+S.mo
 function isQuotaCasa(m){return m.conto==='isybank'&&quoteCasaIds().has(m.id);}
 function cls0(m){ if(!m.manTipo&&!m.manCat&&m.conto==='Revolut cointestato'){const c=classify({...m,conto:'Revolut'},S.cfg);return m.importo<0&&c.tipo!=='Giroconto'?{tipo:'Casa comune',categoria:c.categoria}:{tipo:'Giroconto',categoria:''};}
   if(!m.manTipo&&!m.manCat&&isQuotaCasa(m))return {tipo:'Spesa',categoria:CASA};
-  if(!m.manTipo&&!m.manCat&&m.conto==='isybank'&&/Versamento contanti/.test(m.desc))return {tipo:'Giroconto',categoria:''};
+  if(!m.manTipo&&!m.manCat&&isVersamento(m))return {tipo:'Giroconto',categoria:''};
   if(!m.manTipo&&!m.manCat&&isPrelievo(m))return {tipo:'Giroconto',categoria:''}; if(m.manTipo||m.manCat){const c=classify(m,S.cfg);return {tipo:m.manTipo||c.tipo,categoria:m.manCat??c.categoria};} return classify(m,S.cfg);}
 // ---- resi: il rimborso di un negozio si collega al suo acquisto e i due si annullano (nel giorno e nel mese dell'acquisto).
 // Scelta a mano: m.reso = id dell'acquisto. Se l'acquisto non si trova, il rimborso resta una spesa col segno meno nella categoria del negozio.
@@ -1097,7 +1098,7 @@ document.getElementById('dlg').addEventListener('close',()=>{const dl=document.g
     if(g)S.mov.push({id:base+'g',data:dt,desc:'Contanti da '+chi,importo:g,conto:'Contanti',carta:null,rif:'',contro:'',manuale:true,manTipo:'Entrata extra',manCat:'Regalo ricevuto'});}
   S.mov.sort((a,b)=>a.data<b.data?-1:1);save();render();const u=S.mov.find(m=>m.id.startsWith(base)&&m.chi);if(u)msg(frasePers(u.chi));});
 // contanti in tasca = contanti registrati (entrate - spese) - versati su isybank
-function contantiInTasca(fino){let v=+(S.cfg.contantiIniziali||0);for(const m of S.mov){if(fino&&m.data>fino)continue;if(m.conto==='Contanti')v+=m.importo;else if(m.conto==='isybank'&&/Versamento contanti/.test(m.desc))v-=m.importo;else if(isPrelievo(m))v-=m.importo;}return v;}
+function contantiInTasca(fino){let v=+(S.cfg.contantiIniziali||0);for(const m of S.mov){if(fino&&m.data>fino)continue;if(m.conto==='Contanti')v+=m.importo;else if(isVersamento(m))v-=m.importo;else if(isPrelievo(m))v-=m.importo;}return v;}
 function renderSet(){
   document.getElementById('scarte').innerHTML='<tr><th>Ultime 4 cifre</th><th>Scopo</th><th></th></tr>'+Object.entries(S.cfg.carte).map(([k,v])=>`<tr><td>${esc(k)}</td><td><select data-card="${esc(k)}">${['Personale','Trasferte','Anticipi','Abbonamenti','Casa','Altro'].map(o=>`<option ${o===v?'selected':''}>${o}</option>`).join('')}</select></td><td><button class="g" data-rmcard="${esc(k)}">✕</button></td></tr>`).join('');
 
