@@ -520,7 +520,8 @@ async function ghBanca(){try{const r=await fetch(ghUrl('/contents/banca/moviment
 // chiede a GitHub di scaricare i movimenti dalla banca quando apri l'app (GitHub salta molti orari automatici).
 // Serve il permesso Actions sul codice; eb.py decide se leggere davvero (max 4 al giorno, ogni 3 ore).
 async function bancaAvvia(){const t=+localStorage.getItem('spese_banca_avvio2')||0;if(Date.now()-t<30*60*1000)return;localStorage.setItem('spese_banca_avvio2',Date.now());
-  let ok=false;try{const r=await fetch(ghUrl('/actions/workflows/banca-movimenti.yml/dispatches'),{method:'POST',headers:ghH(),body:JSON.stringify({ref:'main'})});ok=r.ok;}catch(e){}if(!ok)localStorage.removeItem('spese_banca_avvio2');}
+  let ok=false;try{const r=await fetch(ghUrl('/actions/workflows/banca-movimenti.yml/dispatches'),{method:'POST',headers:ghH(),body:JSON.stringify({ref:'main'})});ok=r.ok;bancaEsito=r.status;}catch(e){bancaEsito='rete';}if(!ok)localStorage.removeItem('spese_banca_avvio2');}
+let bancaEsito=null;
 async function ghSync(){if(!GH)return;if(localStorage.getItem('eb_pending'))ebInvia();bancaAvvia();if(ghBusy){ghAgain=true;return;}ghBusy=true;syncPill();let changed=false;
   try{for(let i=0;i<4;i++){const rem=await ghPull();
       if(rem&&rem.sha!==ghSha){const before=JSON.stringify(S);S=mergeState(S,rem.data);if(!S.cfg.cats)S.cfg.cats=CATS0;cutOld();localStorage.setItem(KEY,JSON.stringify(S));if(JSON.stringify(S)!==before)changed=true;}
@@ -560,7 +561,7 @@ function mergeState(a,b){if(!a||!a.mov)return b;if(!b||!b.mov)return a;
   R.etf=un(nw.etf,od.etf,e=>e.id).filter(e=>!del.has(e.id));
   R.cfg.regole={...(od.cfg&&od.cfg.regole||{}),...(nw.cfg&&nw.cfg.regole||{})};
   return R;}
-async function syncOra(){if(!GH||ghErr&&!GH){go('imp');return;}if(ghBusy)return;await ghSync();syncPill();msg(ghErr?'Sincronizzazione non riuscita: '+ghErr:'Sincronizzato ✓');}
+async function syncOra(){if(!GH||ghErr&&!GH){go('imp');return;}if(ghBusy)return;localStorage.removeItem('spese_banca_avvio2');bancaEsito=null;await ghSync();syncPill();await new Promise(r=>setTimeout(r,800));msg(ghErr?'Sincronizzazione non riuscita: '+ghErr:'Sincronizzato ✓'+(bancaEsito==null?'':bancaEsito===204?' · banca: aggiornamento richiesto':bancaEsito===403?' · banca: manca il permesso Actions sul codice':' · banca: errore '+bancaEsito));}
 function syncPill(){const p=document.getElementById('sync');if(!p)return;const h=ghLast?ghLast.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'}):'';
   p.className=!GH||ghErr?'warn':'';p.textContent=!GH?'Non sincronizzato':ghBusy&&!ghLast?'Aggiorno…':ghErr?'Non aggiornato':'Aggiornato'+(h?' '+h:'');p.title=ghErr||'Tocca per aggiornare';}
 const fmt=v=>(v<0?'-':'')+Math.abs(v).toLocaleString('it-IT',{minimumFractionDigits:2,maximumFractionDigits:2,useGrouping:'always'})+' €';
