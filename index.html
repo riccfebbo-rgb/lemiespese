@@ -519,8 +519,8 @@ async function ghBanca(){try{const r=await fetch(ghUrl('/contents/banca/moviment
   if(n){S.mov.sort((a,b)=>a.data<b.data?-1:1);}save();localStorage.setItem('spese_banca_etag',bancaEtag);if(n)msg(n===1?'1 movimento nuovo dalla banca.':n+' movimenti nuovi dalla banca.');return true;}catch(e){return false;}}
 // chiede a GitHub di scaricare i movimenti dalla banca quando apri l'app (GitHub salta molti orari automatici).
 // Serve il permesso Actions sul codice; eb.py decide se leggere davvero (max 4 al giorno, ogni 3 ore).
-async function bancaAvvia(){const t=+localStorage.getItem('spese_banca_avvio')||0;if(Date.now()-t<30*60*1000)return;localStorage.setItem('spese_banca_avvio',Date.now());
-  let ok=false;try{const r=await fetch(ghUrl('/actions/workflows/banca-movimenti.yml/dispatches'),{method:'POST',headers:ghH(),body:JSON.stringify({ref:'main'})});ok=r.ok;}catch(e){}if(!ok)localStorage.removeItem('spese_banca_avvio');}
+async function bancaAvvia(){const t=+localStorage.getItem('spese_banca_avvio2')||0;if(Date.now()-t<30*60*1000)return;localStorage.setItem('spese_banca_avvio2',Date.now());
+  let ok=false;try{const r=await fetch(ghUrl('/actions/workflows/banca-movimenti.yml/dispatches'),{method:'POST',headers:ghH(),body:JSON.stringify({ref:'main'})});ok=r.ok;}catch(e){}if(!ok)localStorage.removeItem('spese_banca_avvio2');}
 async function ghSync(){if(!GH)return;if(localStorage.getItem('eb_pending'))ebInvia();bancaAvvia();if(ghBusy){ghAgain=true;return;}ghBusy=true;syncPill();let changed=false;
   try{for(let i=0;i<4;i++){const rem=await ghPull();
       if(rem&&rem.sha!==ghSha){const before=JSON.stringify(S);S=mergeState(S,rem.data);if(!S.cfg.cats)S.cfg.cats=CATS0;cutOld();localStorage.setItem(KEY,JSON.stringify(S));if(JSON.stringify(S)!==before)changed=true;}
