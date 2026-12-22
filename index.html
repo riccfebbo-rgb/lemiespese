@@ -111,6 +111,8 @@ details>summary::after{content:'';width:8px;height:8px;margin-right:4px;border:s
 #msgs{position:fixed;z-index:30;left:236px;right:16px;bottom:24px;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none}
 .msg{max-width:440px;padding:13px 18px;border-radius:18px;background:var(--ink);color:var(--bg);font-size:14.5px;box-shadow:var(--shl);animation:rise .3s var(--ease)}
 dialog{border:0;border-radius:28px;background:var(--card);color:var(--ink);padding:24px 20px;width:min(460px,94vw);max-height:88dvh;overflow:auto;box-shadow:var(--shl)}
+.nomi{margin-top:10px}.nomi:empty{display:none}.nuovo{display:flex;gap:8px;margin-top:10px}.nuovo input{flex:1;min-width:0;min-height:48px}button.r .chi{display:block;margin-top:2px;font-size:13px;color:var(--ink2);font-weight:400}
+.pers{border-top:1px solid var(--line2)}.pers summary{display:flex;justify-content:space-between;gap:12px;align-items:center;min-height:52px;cursor:pointer;list-style:none}.pers summary::-webkit-details-marker{display:none}.pers summary>span{flex:1;min-width:0;color:var(--ink)}.pers summary>b{color:var(--ink)}.pers summary small{display:block;font-size:13px;color:var(--ink2);font-weight:400}.pers .az{margin:4px 0 14px}
 dialog::backdrop{background:var(--scrim)}dialog[open]{animation:rise .28s var(--ease)}
 dialog h2{margin:0;font-size:22px;font-weight:640;letter-spacing:-.03em}dialog h3{margin:18px 0 8px;font-size:14px;font-weight:560;color:var(--ink2)}
 dialog label{display:block;margin:14px 0 6px;font-size:14px;color:var(--ink2)}dialog label+input,dialog label+select{width:100%;min-height:50px}
@@ -223,6 +225,8 @@ main section.entra>*{animation:rise .45s var(--ease) both}main section.entra>:nt
 <div id="tip" role="status"></div>
 <dialog id="mdlg" aria-labelledby="mtitle"><div class="muted" id="msub"></div><h2 id="mtitle" style="margin-top:2px"></h2><div class="sheet-amt" id="mamt"></div><div class="muted" id="mref"></div><div id="mscelte"></div><p class="muted" id="mnota"></p>
   <div class="row"><button class="g neg" id="mdel">Elimina</button><button class="g" id="mchiudi">Chiudi</button></div></dialog>
+<dialog id="pdlg" aria-labelledby="ptit"><h2 id="ptit">Anticipi da riavere</h2><div class="sheet-amt" id="pquanto"></div><div id="plista"></div><p class="muted" style="margin:14px 0 0;font-size:13px">Se te li ridanno con un bonifico, apri quel movimento, scegli "Rimborso di un anticipo" e poi il nome.</p>
+  <div class="row"><button class="g" id="ptutti">Vedi i movimenti</button><button class="g" id="pchiudi">Chiudi</button></div></dialog>
 <dialog id="adlg"><form method="dialog"><h2 id="atit"></h2><label for="aval" id="alab"></label><input id="aval" inputmode="decimal" placeholder="0,00"><div class="row"><button class="g neg" value="del" formnovalidate id="adel">Elimina</button><button class="g" value="cancel" formnovalidate>Annulla</button><button class="b" value="ok">Salva</button></div></form></dialog>
 <dialog id="gdlg"><form method="dialog" id="gform">
   <h2 style="margin:0 0 6px;font-size:22px" id="gtitle">Obiettivo</h2>
@@ -239,9 +243,10 @@ main section.entra>*{animation:rise .45s var(--ease) both}main section.entra>:nt
     <label for="cde">Descrizione</label><input id="cde" placeholder="es. Pizzeria">
     <label for="cim">Importo (€)</label><input id="cim" inputmode="decimal" placeholder="12,50">
     <label for="cca">Categoria</label><select id="cca"></select>
+    <div id="cperw" class="hide"><label for="cper">Chi deve ridarteli</label><input id="cper" autocomplete="off" placeholder="Nome"><div class="chips nomi" data-per="cper"></div></div>
   </div>
   <div id="cric" style="display:none">
-    <label for="cchi">Da chi</label><input id="cchi" placeholder="es. Nonna">
+    <label for="cchi">Da chi</label><input id="cchi" autocomplete="off" placeholder="es. Nonna"><div class="chips nomi" data-per="cchi"></div><p class="muted" id="cdeve" style="margin:8px 0 0;font-size:13px"></p>
     <label for="crimb">Per rimborsarti un anticipo (€)</label><input id="crimb" inputmode="decimal" placeholder="0">
     <label for="creg">Regalo o altro (€)</label><input id="creg" inputmode="decimal" placeholder="0">
     <p class="muted" style="margin:8px 0 0;font-size:12px">Puoi dividere la cifra: per esempio 50 di rimborso e 20 di regalo. Quando poi versi i contanti su isybank, il versamento non viene contato di nuovo.</p>
@@ -765,13 +770,30 @@ function nome(d){let s=String(d||'').trim();if(/^ricarica di apple pay/i.test(s)
 const nomeDi=m=>m.manuale?m.desc:nome(m.desc);
 function rigaMov(m,conData){const c=cls(m),g=gruppo(c),t=iso(new Date()),ie=new Date();ie.setDate(ie.getDate()-1);
   const d=m.data===t?'oggi':m.data===iso(ie)?'ieri':new Date(m.data+'T12:00').toLocaleDateString('it-IT',{weekday:'short',day:'numeric'});
-  const cat=c.categoria===AN&&g==='Entrate'?'Rimborso di un anticipo':corto(c.categoria||(c.tipo==='Giroconto'?'Spostamento':c.tipo==='Entrata extra'?'Altra entrata':c.tipo==='Spesa'?'Senza categoria':c.tipo));
-  const nota=m.sospeso?'in sospeso':c.tipo==='Casa comune'?'carta comune':g==='Spese'&&c.categoria===AN?'da riavere':g==='Spese'&&c.categoria===TR?'rimborsata in busta':'';
+  const chi=chiDi(m,c),cat=chi?(g==='Entrate'?'Rimborso da ':'Anticipo per ')+chi:c.categoria===AN&&g==='Entrate'?'Rimborso di un anticipo':corto(c.categoria||(c.tipo==='Giroconto'?'Spostamento':c.tipo==='Entrata extra'?'Altra entrata':c.tipo==='Spesa'?'Senza categoria':c.tipo));
+  const nota=m.sospeso?'in sospeso':c.tipo==='Casa comune'?'carta comune':g==='Spese'&&c.categoria===AN?(chi&&restaDi(chi)<0.005?'ridati':'da riavere'):g==='Spese'&&c.categoria===TR?'rimborsata in busta':'';
   const dove=m.carta?scopo(m):m.conto,v=g==='Spese'?-m.importo:m.importo;
-  return `<button class="tx" data-id="${esc(m.id)}"><span class="ic" ${tinta(c)}>${icona(c)}</span><span class="t"><b>${esc(nomeDi(m))}</b><small>${esc([conData?d:'',conData?cat.toLowerCase():cat,dove===cat?'':dove].filter(Boolean).join(', '))}</small></span><span class="a ${g==='Spostamenti'?'gc':''}"><b class="${g==='Entrate'?'pos':''}">${g==='Entrate'?'+':''}${fmt(g==='Spostamenti'?Math.abs(v):v)}</b>${nota?`<small>${nota}</small>`:''}</span></button>`;}
+  return `<button class="tx" data-id="${esc(m.id)}"><span class="ic" ${tinta(c)}>${icona(c)}</span><span class="t"><b>${esc(nomeDi(m))}</b><small>${esc([conData?d:'',conData?cat[0].toLowerCase()+cat.slice(1):cat,dove===cat||chi&&dove==='Anticipi'?'':dove].filter(Boolean).join(', '))}</small></span><span class="a ${g==='Spostamenti'?'gc':''}"><b class="${g==='Entrate'?'pos':''}">${g==='Entrate'?'+':''}${fmt(g==='Spostamenti'?Math.abs(v):v)}</b>${nota?`<small>${nota}</small>`:''}</span></button>`;}
 function contiOggi(){const SB=S.saldiBanca||{},R=saldiCalcolati().map(r=>SB[r.k]&&SB[r.k].importo!=null?{...r,calc:+SB[r.k].importo}:r).filter(r=>r.calc!=null).map(r=>[r.l.replace('Conto ',''),r.calc]);
   const t=contantiInTasca();if(t>0.5)R.push(['Contanti in tasca',t]);return R;}
 const daRiavere=()=>sum(S.mov.map(m=>{const c=cls(m);return c.categoria===AN?(c.tipo==='Spesa'||c.tipo==='Entrata extra'?-m.importo:0):0;}));
+// chi deve ridare gli anticipi: il nome sta nel movimento (m.chi); per i contanti vecchi si legge dalla descrizione
+const chiave=n=>String(n||'').trim().toLowerCase();
+const daContanti=m=>{const x=m.manuale&&/^Contanti da (.+?)(?: \(rimborso\))?$/.exec(m.desc);return x&&x[1]!=='qualcuno'?x[1]:'';};
+const chiDi=(m,c=cls(m))=>c.categoria===AN&&(c.tipo==='Spesa'||c.tipo==='Entrata extra')?(m.chi??daContanti(m)):'';
+function nomiNoti(){const N=new Map();for(const m of S.mov){const n=chiDi(m)||daContanti(m);if(n){const k=chiave(n),x=N.get(k)||{n,q:0};x.q++;N.set(k,x);}}return [...N.values()].sort((a,b)=>b.q-a.q).map(x=>x.n);}
+const nomeGiusto=n=>{n=String(n||'').trim().replace(/\s+/g,' ');return n&&(nomiNoti().find(x=>chiave(x)===chiave(n))||Cap(n));};
+// una voce per persona: pagato, ridato, quanto manca; quella con nome vuoto raccoglie gli anticipi ancora senza nome
+function perPersona(){const P=new Map();for(const m of S.mov){const c=cls(m);if(c.categoria!==AN||c.tipo!=='Spesa'&&c.tipo!=='Entrata extra')continue;
+    const n=chiDi(m,c),k=chiave(n),p=P.get(k)||{n,dato:0,reso:0,mov:[]};if(c.tipo==='Spesa')p.dato-=m.importo;else p.reso+=m.importo;p.mov.push(m);P.set(k,p);}
+  return [...P.values()].map(p=>({...p,resta:Math.round((p.dato-p.reso)*100)/100})).sort((a,b)=>!a.n-!b.n||b.resta-a.resta);}
+const restaDi=n=>(perPersona().find(p=>p.n&&chiave(p.n)===chiave(n))||{resta:0}).resta;
+const frasePers=n=>{const v=restaDi(n);return v>0.005?`${n} deve ancora ridarti ${fmt(v)}.`:v<-0.005?`${n} ti ha ridato ${fmt(-v)} in più.`:`Con ${n} sei in pari.`;};
+function apriPersone(){const P=perPersona(),pari=P.filter(p=>p.n&&Math.abs(p.resta)<0.005),t=daRiavere();
+  el('ptit').textContent=t<-0.005?'Anticipi ricevuti in più':'Anticipi da riavere';el('pquanto').textContent=fmt(Math.abs(t));
+  el('plista').innerHTML=P.filter(p=>!pari.includes(p)).map(p=>`<details class="pers"><summary><span><b>${p.n?esc(p.n):'Senza nome'}</b><small>${!p.n?'Tocca e scegli di chi sono':p.resta<0?'ti ha ridato di più':p.reso>0.005?`ridati ${fmt(p.reso)} su ${fmt(p.dato)}`:'non ha ancora ridato niente'}</small></span><b>${fmt(Math.abs(p.resta))}</b></summary>${p.mov.slice().reverse().map(m=>rigaMov(m,true)).join('')}${p.n&&p.resta>0?`<button class="b az" data-reso="${esc(p.n)}">Mi ha dato i contanti</button>`:''}</details>`).join('')+
+    (pari.length?`<p class="muted" style="margin:12px 0 0">In pari: ${pari.map(p=>esc(p.n)).join(', ')}</p>`:'');
+  if(!el('pdlg').open)el('pdlg').showModal();el('pdlg').scrollTop=0;}
 const R1=(l,v,x='')=>`<div class="r ${x}"><span>${l}</span><span>${v}</span></div>`;
 
 // ---------- Home
@@ -851,13 +873,15 @@ function avvisi(){const oggi=new Date(),ld=lastData(),A=[],banca=Object.keys(S.s
   const ct=contantiInTasca();if(ct<-0.5)a(`Hai versato ${esc(fmt(-ct))} in contanti`,`Non risulta da dove arrivano. Li avevi già prima del ${INIZIO().split('-').reverse().join('/')} o te li hanno dati?`,`<button class="g" data-ctgia="${(-ct).toFixed(2)}">Li avevo già</button><button class="g" data-ctfix="${(-ct).toFixed(2)}">Me li hanno dati</button>`);
   const Y=[...new Set(S.mov.map(m=>+m.data.slice(0,4)).concat(S.buste.map(b=>b.anno)))].flatMap(y=>compute(y).M),tr=sum(Y.map(m=>m.tr))-sum(Y.map(m=>m.rimbT));
   if(tr>100)a(`Trasferte da rimborsare: ${esc(fmt(tr))}`,'Di solito arrivano in busta dopo 1 o 2 mesi.');
+  const sn=S.mov.filter(m=>{const c=cls(m);return c.categoria===AN&&(c.tipo==='Spesa'&&m.importo<0||c.tipo==='Entrata extra')&&!chiDi(m,c);});
+  if(sn.length){const m=sn[sn.length-1],v=esc(nomeDi(m))+', '+esc(fmt(Math.abs(m.importo)));a(m.importo<0?'Chi deve ridarti questi soldi?':'Chi ti ha ridato questi soldi?',v+(sn.length>1?`. Senza nome in tutto: ${sn.length}`:''),`<button class="b" data-apm="${esc(m.id)}">Segna il nome</button>`);}
   const rate=S.mov.filter(m=>m.data.startsWith(ym)&&cls(m).categoria==="Pagamenti a rate (Klarna, PayPal…)");if(rate.length)a('Acquisti a rate: '+esc(fmt(-sum(rate.map(m=>m.importo)))),(rate.length===1?'1 rata pagata':rate.length+' rate pagate')+' questo mese.');
   return A;}
 function renderMese(){
   const A=avvisi();el('alerts').innerHTML=A.join('');el('alerts').classList.toggle('hide',!A.length);
-  const C=contiOggi(),an=daRiavere();
+  const C=contiOggi(),an=daRiavere(),PP=perPersona().filter(p=>p.n&&Math.abs(p.resta)>0.5),chiSub=PP.map(p=>`<small class="chi">${esc(p.n)}: ${p.resta>0?fmt(p.resta):fmt(-p.resta)+' in più'}</small>`).join('');
   el('saldi').innerHTML=`<div class="testa"><h2>Sui conti</h2>${C.length?`<span class="tot">${fmt(sum(C.map(c=>c[1])))}</span>`:''}</div>`+(C.map(([l,v])=>R1(esc(l),fmt(v))).join('')||'<p class="muted">In attesa dei saldi dalla banca.</p>')+
-    (Math.abs(an)>0.5?`<button class="r" data-vedian><span>${an>0?'Anticipi da riavere (fuori dal totale)':'Anticipi ricevuti in più'}</span><span>${fmt(Math.abs(an))}</span></button>`:'');
+    (Math.abs(an)>0.5||PP.length?`<button class="r" data-vedian><span>${an>0?'Anticipi da riavere (fuori dal totale)':'Anticipi ricevuti in più'}${chiSub}</span><span>${fmt(Math.abs(an))}</span></button>`:'');
   renderHero();renderUltime();
   el('hcat').innerHTML=`<div class="testa" style="align-items:center;padding-bottom:4px"><h2>Dove vanno</h2><button class="link" data-vai="riep">Apri Analisi</button></div>`+elencoCat(perCat(speseDi(ymOggi())).slice(0,6),null,'hc');}
 
@@ -871,7 +895,7 @@ function renderMov(){const [lo,hi]=limiti(),tutti=!FM.ym;
   const ord=['Personale','Trasferte','Anticipi','Abbonamenti'],K=['Tutte',...[...new Set(Object.values(S.cfg.carte))].sort((x,z)=>(ord.indexOf(x)+9)%9-(ord.indexOf(z)+9)%9),...(S.mov.some(m=>m.conto==='Contanti')?['Contanti']:[])];
   el('mcarte').innerHTML=K.map(n=>`<button data-k="${esc(n)}" aria-pressed="${FM.carta===n}">${n==='Tutte'?'Tutte le carte':esc(n)}</button>`).join('');
   const q=FM.q.trim().toLowerCase(),V=S.mov.filter(m=>{if(!tutti&&!m.data.startsWith(FM.ym))return false;const c=cls(m);
-    return (FM.tipo==='Tutti'||gruppo(c)===FM.tipo)&&(FM.carta==='Tutte'||(FM.carta==='Contanti'?m.conto==='Contanti':m.carta&&scopo(m)===FM.carta))&&(!q||[m.desc,nomeDi(m),m.rif,m.contro,c.categoria,corto(c.categoria||'')].join(' ').toLowerCase().includes(q));});
+    return (FM.tipo==='Tutti'||gruppo(c)===FM.tipo)&&(FM.carta==='Tutte'||(FM.carta==='Contanti'?m.conto==='Contanti':m.carta&&scopo(m)===FM.carta))&&(!q||[m.desc,nomeDi(m),chiDi(m,c),m.rif,m.contro,c.categoria,corto(c.categoria||'')].join(' ').toLowerCase().includes(q));});
   const sp=a=>sum(a.map(m=>cls(m).tipo==='Spesa'?-m.importo:0)),nS=V.filter(m=>gruppo(cls(m))==='Spese').length,fuori=sum(V.map(m=>{const c=cls(m);return c.tipo==='Spesa'&&!mia(c)?-m.importo:0;}));
   const altro=FM.tipo==='Entrate'||FM.tipo==='Spostamenti',com=sum(V.map(m=>cls(m).tipo==='Casa comune'?-m.importo:0));
   el('msomma').innerHTML=`<div class="tot">${fmt(altro?sum(V.map(m=>Math.abs(m.importo))):sp(V))}</div><div class="muted">${altro?V.length+(V.length===1?' movimento':' movimenti'):nS+(nS===1?' spesa':' spese')+(fuori>0.005?`, di cui ${fmt(fuori)} che ti restituiscono`:'')+(com>0.005?`. Con la carta comune: ${fmt(com)}, a parte`:'')}</div>`;
@@ -891,7 +915,8 @@ document.addEventListener('click',e=>{const t=e.target,x=t.closest('.tx');if(x&&
   if(t.closest('[data-chiudig]'))apriGiorno(null);
   const hc=t.closest('[data-hc]');if(hc){FA.modo='mese';FA.ym=ymOggi();FA.aperta=hc.dataset.hc;go('riep');}
   const fc=t.closest('[data-fc]');if(fc){const q=corto(fc.dataset.fc);FM.q=FM.q===q?'':q;el('fq').value=FM.q;renderMov();}
-  if(t.closest('[data-vedian]'))vaiMov({ym:null,q:'anticipi'});
+  if(t.closest('[data-vedian]'))apriPersone();
+  const am=t.closest('[data-apm]');if(am)apriMov(am.dataset.apm);
   const v=t.closest('[data-vai]');if(v)go(v.dataset.vai);
   const b=t.closest('[data-ctfix]');if(b)openCash('ricevuto',+b.dataset.ctfix);
   const g=t.closest('[data-ctgia]');if(g){S.cfg.contantiIniziali=Math.round(((+S.cfg.contantiIniziali||0)+(+g.dataset.ctgia))*100)/100;save();render();msg('Segnato: avevi già '+fmt(+g.dataset.ctgia)+' in contanti.');}});
@@ -904,16 +929,23 @@ function apriMov(id){const m=S.mov.find(x=>x.id===id);if(!m)return;editMov=m.id;
   el('mtitle').textContent=nomeDi(m);el('mamt').textContent=(m.importo>0?'+':'')+fmt(m.importo);el('mref').textContent=[nomeDi(m)!==m.desc?'Per la banca: '+m.desc:'',m.rif,m.contro].filter(Boolean).join(', ');
   const spesa=c.tipo==='Spesa'||c.tipo==='Casa comune',cats=S.cfg.cats.map(k=>chip(corto(k[0]),'c|'+k[0],spesa&&c.categoria===k[0])).join('');
   const alt=chip('Spostamento tra conti','t|Giroconto',c.tipo==='Giroconto'),E=c.tipo==='Entrata extra';
-  el('mscelte').innerHTML=m.importo>0?`<h3>Che entrata è</h3><div class="chips">${chip('Stipendio','t|Stipendio',c.tipo==='Stipendio')+chip('Rimborso di un anticipo','e|'+AN,E&&c.categoria===AN)+chip('Regalo ricevuto','e|Regalo ricevuto',E&&c.categoria==='Regalo ricevuto')+chip('Altra entrata','e|',E&&c.categoria!==AN&&c.categoria!=='Regalo ricevuto')+alt}</div><details ${spesa?'open':''}><summary>È il rimborso di un acquisto</summary><div class="chips">${cats}</div></details>`:
-    `<h3>Categoria</h3><div class="chips">${cats}</div><h3>Non è una spesa</h3><div class="chips">${alt+chip('Investimento','t|Investimento',c.tipo==='Investimento')}</div>`;
-  el('mnota').textContent=m.manuale?'':'La categoria vale anche per gli altri movimenti con lo stesso nome.';el('mdel').classList.toggle('hide',!m.manuale);el('mdlg').showModal();el('mdlg').scrollTop=0;}
-el('mscelte').onclick=e=>{const b=e.target.closest('[data-s]'),m=movAperto();if(!b||!m)return;const i=b.dataset.s.indexOf('|'),k=b.dataset.s.slice(0,i),v=b.dataset.s.slice(i+1),c=cls(m);
+  const an=c.categoria===AN&&(spesa||E),chi=an?chiDi(m,c):'';
+  el('mscelte').innerHTML=(an?`<h3>${E?'Chi te li ha ridati':'Chi deve ridarteli'}</h3><div class="chips">${nomiNoti().map(n=>chip(n,'p|'+n,chiave(n)===chiave(chi))).join('')}</div><div class="nuovo"><input id="mchi" autocomplete="off" aria-label="Nome" placeholder="${nomiNoti().length?'Un altro nome':'Scrivi il nome'}"><button class="b" data-nuovo>Salva</button></div>`:'')+(m.importo>0?`<h3>Che entrata è</h3><div class="chips">${chip('Stipendio','t|Stipendio',c.tipo==='Stipendio')+chip('Rimborso di un anticipo','e|'+AN,E&&c.categoria===AN)+chip('Regalo ricevuto','e|Regalo ricevuto',E&&c.categoria==='Regalo ricevuto')+chip('Altra entrata','e|',E&&c.categoria!==AN&&c.categoria!=='Regalo ricevuto')+alt}</div><details ${spesa?'open':''}><summary>È il rimborso di un acquisto</summary><div class="chips">${cats}</div></details>`:
+    `<h3>Categoria</h3><div class="chips">${cats}</div><h3>Non è una spesa</h3><div class="chips">${alt+chip('Investimento','t|Investimento',c.tipo==='Investimento')}</div>`);
+  el('mnota').textContent=m.manuale?'':'La categoria vale anche per gli altri movimenti con lo stesso nome.';el('mdel').classList.toggle('hide',!m.manuale);if(!el('mdlg').open)el('mdlg').showModal();el('mdlg').scrollTop=0;}
+function segnaChi(m,n){n=nomeGiusto(n);if(!n)return;const v=m.manuale&&daContanti(m);m.chi=n;if(v)m.desc=m.desc.replace(v,()=>n);el('mdlg').close();save();render();msg(frasePers(n));}
+el('mscelte').onkeydown=e=>{const m=movAperto();if(e.key==='Enter'&&e.target.id==='mchi'&&m){e.preventDefault();segnaChi(m,e.target.value);}};
+el('mscelte').onclick=e=>{const b=e.target.closest('[data-s]'),m=movAperto();if(m&&e.target.closest('[data-nuovo]')){if(el('mchi').value.trim())segnaChi(m,el('mchi').value);else el('mchi').focus();return;}if(!b||!m)return;const i=b.dataset.s.indexOf('|'),k=b.dataset.s.slice(0,i),v=b.dataset.s.slice(i+1),c=cls(m);
+  if(k==='p')return segnaChi(m,v);
   if(k==='c'){if(v!==c.categoria||gruppo(c)!=='Spese'){if(!m.manuale){S.cfg.regole[normKey(m.desc)]=v;S.mov.forEach(x=>{if(!x.manuale&&!x.manTipo&&normKey(x.desc)===normKey(m.desc))delete x.manCat;});}m.manCat=v;if(c.tipo!=='Spesa')m.manTipo=c.tipo==='Casa comune'?'Casa comune':'Spesa';}}
   else if(k==='e'){m.manTipo='Entrata extra';m.manCat=v;}
   else{m.manTipo=v;m.manCat='';}
-  el('mdlg').close();save();render();msg('Salvato.');};
+  save();render();if(v===AN&&!chiDi(m))return apriMov(m.id); // manca solo il nome
+  el('mdlg').close();msg('Salvato.');};
 el('mdel').onclick=()=>{const m=movAperto();if(!m)return;S.mov=S.mov.filter(x=>x!==m);S.eliminati=S.eliminati||[];S.eliminati.push(m.id);el('mdlg').close();save();render();msg('Movimento eliminato.');};
 el('mchiudi').onclick=()=>el('mdlg').close();
+el('pchiudi').onclick=()=>el('pdlg').close();el('ptutti').onclick=()=>{el('pdlg').close();vaiMov({ym:null,q:'anticip'});};
+el('plista').onclick=e=>{const x=e.target.closest('.tx'),b=e.target.closest('[data-reso]');if(x){el('pdlg').close();apriMov(x.dataset.id);}else if(b){el('pdlg').close();openCash('ricevuto',0,b.dataset.reso);}};
 document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target===d){const r=d.getBoundingClientRect();if(e.clientY<r.top||e.clientY>r.bottom||e.clientX<r.left||e.clientX>r.right)d.close('cancel');}}));
 
 // ---------- Analisi
@@ -1017,19 +1049,25 @@ function ricorrenti(){
 }
 function catOptions(sel){return ['',...S.cfg.cats.map(c=>c[0])].map(c=>`<option ${c===sel?'selected':''} value="${esc(c)}">${esc(c||'—')}</option>`).join('');}
 let cMode='spesa';
-function setCMode(m){cMode=m;document.querySelectorAll('#cmode button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===m?'true':'false'));document.getElementById('cspesa').style.display=m==='spesa'?'':'none';document.getElementById('cric').style.display=m==='spesa'?'none':'';}
+function setCMode(m){cMode=m;document.querySelectorAll('#cmode button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===m?'true':'false'));document.getElementById('cspesa').style.display=m==='spesa'?'':'none';document.getElementById('cric').style.display=m==='spesa'?'none':'';cNomi();}
 document.getElementById('cmode').addEventListener('click',e=>{const b=e.target.closest('button[data-m]');if(b)setCMode(b.dataset.m);});
-function openCash(mode,pre){const n=new Date();document.getElementById('cd').value=n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0')+'-'+String(n.getDate()).padStart(2,'0');
-  ['cde','cim','cchi','crimb','creg'].forEach(id=>document.getElementById(id).value='');if(pre)document.getElementById('creg').value=String(pre).replace('.',',');
-  document.getElementById('cca').innerHTML=catOptions('Altro');setCMode(mode||'spesa');document.getElementById('dlg').showModal();}
+// il nome serve se è un anticipo; per un regalo resta facoltativo
+function cNomi(){const an=cMode==='spesa'&&el('cca').value===AN,n=el('cchi').value.trim(),v=n?restaDi(n):0;el('cperw').classList.toggle('hide',!an);el('cper').required=an;el('cchi').required=cMode!=='spesa'&&eur(el('crimb').value)>0;
+  el('cdeve').textContent=v>0.005?`Deve ancora ridarti ${fmt(v)}.`:'';document.querySelectorAll('.nomi').forEach(d=>d.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',chiave(b.textContent)===chiave(el(d.dataset.per).value))));}
+el('dlg').addEventListener('input',cNomi);el('dlg').addEventListener('change',cNomi);
+document.querySelectorAll('.nomi').forEach(d=>d.onclick=e=>{const b=e.target.closest('button');if(b){el(d.dataset.per).value=b.textContent;cNomi();}});
+function openCash(mode,pre,chi){const n=new Date();document.getElementById('cd').value=n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0')+'-'+String(n.getDate()).padStart(2,'0');
+  ['cde','cim','cper','cchi','crimb','creg'].forEach(id=>document.getElementById(id).value='');if(pre)document.getElementById('creg').value=String(pre).replace('.',',');
+  document.getElementById('cca').innerHTML=catOptions('Altro');document.querySelectorAll('.nomi').forEach(d=>d.innerHTML=nomiNoti().slice(0,8).map(n=>`<button type="button">${esc(n)}</button>`).join(''));
+  if(chi){el('cchi').value=chi;el('crimb').value=restaDi(chi).toFixed(2).replace('.',',');}setCMode(mode||'spesa');document.getElementById('dlg').showModal();}
 const eur=v=>{const x=parseFloat(String(v||'').replace(/\./g,'').replace(',','.'));return x>0?x:0;};
 document.getElementById('dlg').addEventListener('close',()=>{const dl=document.getElementById('dlg');if(dl.returnValue!=='ok')return;const dt=document.getElementById('cd').value;if(!dt)return;const base='man|'+Date.now();
   if(cMode==='spesa'){const im=eur(document.getElementById('cim').value),de=document.getElementById('cde').value.trim();if(!im||!de)return;
-    S.mov.push({id:base,data:dt,desc:de,importo:-im,conto:'Contanti',carta:null,rif:'',contro:'',manuale:true,manCat:document.getElementById('cca').value,manTipo:'Spesa'});}
-  else{const chi=document.getElementById('cchi').value.trim()||'qualcuno',r=eur(document.getElementById('crimb').value),g=eur(document.getElementById('creg').value);if(!r&&!g)return;
-    if(r)S.mov.push({id:base+'r',data:dt,desc:'Contanti da '+chi+' (rimborso)',importo:r,conto:'Contanti',carta:null,rif:'',contro:'',manuale:true,manTipo:'Entrata extra',manCat:AN});
+    S.mov.push({id:base,data:dt,desc:de,importo:-im,conto:'Contanti',carta:null,rif:'',contro:'',manuale:true,manCat:document.getElementById('cca').value,manTipo:'Spesa',...(el('cca').value===AN&&el('cper').value.trim()?{chi:nomeGiusto(el('cper').value)}:{})});}
+  else{const chi=nomeGiusto(el('cchi').value)||'qualcuno',r=eur(document.getElementById('crimb').value),g=eur(document.getElementById('creg').value);if(!r&&!g)return;
+    if(r)S.mov.push({id:base+'r',data:dt,desc:'Contanti da '+chi+' (rimborso)',importo:r,conto:'Contanti',carta:null,rif:'',contro:'',manuale:true,manTipo:'Entrata extra',manCat:AN,...(chi!=='qualcuno'?{chi}:{})});
     if(g)S.mov.push({id:base+'g',data:dt,desc:'Contanti da '+chi,importo:g,conto:'Contanti',carta:null,rif:'',contro:'',manuale:true,manTipo:'Entrata extra',manCat:'Regalo ricevuto'});}
-  S.mov.sort((a,b)=>a.data<b.data?-1:1);save();render();});
+  S.mov.sort((a,b)=>a.data<b.data?-1:1);save();render();const u=S.mov.find(m=>m.id.startsWith(base)&&m.chi);if(u)msg(frasePers(u.chi));});
 // contanti in tasca = contanti registrati (entrate - spese) - versati su isybank
 function contantiInTasca(fino){let v=+(S.cfg.contantiIniziali||0);for(const m of S.mov){if(fino&&m.data>fino)continue;if(m.conto==='Contanti')v+=m.importo;else if(m.conto==='isybank'&&/Versamento contanti/.test(m.desc))v-=m.importo;else if(isPrelievo(m))v-=m.importo;}return v;}
 function renderSet(){
