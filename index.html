@@ -34,7 +34,7 @@ button,select,input{font:inherit;color:inherit}button{cursor:pointer}
 #sideCash{margin-top:18px;min-height:46px}
 #tabs{display:none}
 main{margin-left:220px}
-#top,.wrap{max-width:1120px;padding-left:32px;padding-right:32px}
+#top,.wrap{max-width:1840px;margin-left:auto;margin-right:auto;padding-left:32px;padding-right:32px}
 #top{display:flex;align-items:center;gap:8px;padding-top:24px;padding-bottom:16px}
 #top h1{margin:0 0 0 4px;flex:1;font:italic 400 26px/1.15 var(--serif)}
 #sync{border:0;background:none;color:var(--ink2);font-size:13px;min-height:44px;padding:0 6px}#sync.warn{color:var(--bad);font-weight:600}
@@ -113,6 +113,16 @@ dialog label{display:block;margin:14px 0 6px;font-size:14px;color:var(--ink2)}di
 @keyframes rise{from{opacity:0;transform:translateY(12px)}}@keyframes growx{from{transform:scaleX(0)}}@keyframes growy{from{transform:scaleY(0)}}
 main section.entra>*{animation:rise .45s var(--ease) both}main section.entra>:nth-child(2){animation-delay:.05s}main section.entra>:nth-child(n+3){animation-delay:.1s}
 .entra .sale{transform-box:fill-box;transform-origin:50% 100%;animation:growy .6s var(--ease)}
+#saldi,#pdiv,#hero,#ptot{display:flex;flex-direction:column}#saldi .r,#pdiv>.r{flex:1 0 auto;max-height:76px}#hero .graf,#ptot .graf{margin-top:auto}
+@media (min-width:821px){#v-imp{max-width:1000px}}
+@media (min-width:1400px){
+ #side{width:250px}main{margin-left:250px}#msgs{left:266px}
+ #top,.wrap{padding-left:40px;padding-right:40px}section,.g2,.col{gap:20px}
+ #movt{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+ .card,.hero{padding-left:26px;padding-right:26px}.lista,.giorno{padding-left:22px;padding-right:22px}
+ .num{font-size:68px}.num small{font-size:35px}.num.m{font-size:52px}.num.m small{font-size:29px}.et,.conf{font-size:17px}
+ .r{font-size:16.5px;padding:14px 0}.tx b,.cat .nm,.cat .im{font-size:16.5px}.tx small{font-size:14px}.tx{min-height:66px}.card h2{font-size:19px}.giorno h2{font-size:16px}.tot{font-size:26px}
+}
 @media (max-width:1000px){.g2{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:820px){
  #side{display:none}main{margin-left:0}
@@ -737,8 +747,8 @@ const R1=(l,v,x='')=>`<div class="r ${x}"><span>${l}</span><span>${v}</span></di
 let gScelto=null;
 function renderHero(){const oggi=new Date(),ym=ymOggi(),T=oggi.getDate(),N=giorniIn(ym),ini=INIZIO().slice(0,7)===ym?Math.min(+INIZIO().slice(8),T):1,pv=ymPiu(ym,-1),cmp=intero(pv);
   const cur=speseDi(ym),prev=cmp?speseDi(pv):[],g=Math.max(ini,Math.min(gScelto??T,T)),v=finoA(cur,g);
-  el('hl').textContent=(gScelto!=null?`Speso fino al ${g} `:'Speso a ')+meseNome(ym);el('hv').innerHTML=grande(v);el('hc').innerHTML=fraseConfronto(ym,g);
-  const s=el('hg'),W=s.clientWidth||340,H=W>480?210:150,base=H-26,top=16,mx=Math.max(1,finoA(cur,31),finoA(prev,31))*1.04,X=d=>(d-1)/(N-1)*W,Y=q=>base-Math.max(0,q)/mx*(base-top);
+  el('hl').textContent=(gScelto!=null?`Speso fino al ${g} `:'Speso a ')+meseNome(ym);el('hv').innerHTML=grande(v);el('hc').innerHTML=fraseConfronto(ym,g).replace(/ €/g,'\u00a0€');
+  const s=el('hg'),W=s.clientWidth||340,H=W>800?320:W>480?210:150,base=H-26,top=16,mx=Math.max(1,finoA(cur,31),finoA(prev,31))*1.04,X=d=>(d-1)/(N-1)*W,Y=q=>base-Math.max(0,q)/mx*(base-top);
   const li=(a,f,t)=>{let r='';for(let d=f;d<=t;d++)r+=(r?'L':'M')+X(d).toFixed(1)+','+Y(finoA(a,d)).toFixed(1);return r;},c=li(cur,ini,g),np=Math.min(N,giorniIn(pv));
   s.setAttribute('viewBox',`0 0 ${W} ${H}`);s.style.height=H+'px';
   s.innerHTML=`<line x1="0" x2="${W}" y1="${base}" y2="${base}" stroke="var(--line2)"/>`+(cmp?`<path d="${li(prev,1,np)}" fill="none" stroke="var(--prev)" stroke-width="2" stroke-linejoin="round"/><text x="${W}" y="${Y(finoA(prev,31))-8}" text-anchor="end">${meseNome(pv)}</text>`:'')+
@@ -855,7 +865,7 @@ function annoGrafico(R,y){const M=R.M,box=el('aanno'),now=ymOggi();if(FA.sel==nu
   box.innerHTML=`<div class="testa"><h2>Mese per mese</h2></div><div class="leg"><span><i style="background:var(--inc)"></i>Stipendio</span><span><i style="background:var(--exp)"></i>Spese personali</span></div><div class="graf" id="agw"><svg id="chart" role="img" aria-label="Stipendio e spese personali per mese"></svg></div>
    <div class="lett"><b>${MESI[FA.sel]}</b><span class="muted">stipendio ${S.buste.some(b=>b.anno===y&&b.mese===FA.sel+1)?fmt(m.stip):'da caricare'}, spese ${fmt(m.pers)}</span><span class="sp"></span><button class="link" data-apri="${y}-${p2(FA.sel+1)}">Apri il mese</button></div>
    <details><summary>Tutti i mesi in tabella</summary><div class="scorri"><table><tr><th>Mese</th><th>Stipendio</th><th>Altre entrate</th><th>Rimborsi</th><th>Spese personali</th><th>Trasferte e anticipi</th><th>Risparmio</th><th>Investito</th></tr>${M.map((q,j)=>`<tr><td>${MESI[j]}</td>${[q.stip,q.extra,q.rimbT+q.rimbA,q.pers,q.tr+q.an,q.risp,q.inv].map(v=>`<td>${v?fmt(v):''}</td>`).join('')}</tr>`).join('')}</table></div></details>`;
-  const s=el('chart'),W=s.clientWidth||340,H=W>600?250:200,A=assi(W,H,Math.max(100,...M.map(q=>Math.max(q.stip,q.pers)))),pw=(W-A.pl)/12,bw=Math.min(20,(pw-4)/2-1);
+  const s=el('chart'),W=s.clientWidth||340,H=W>800?310:W>600?250:200,A=assi(W,H,Math.max(100,...M.map(q=>Math.max(q.stip,q.pers)))),pw=(W-A.pl)/12,bw=Math.min(20,(pw-4)/2-1);
   s.setAttribute('viewBox',`0 0 ${W} ${H}`);s.style.height=H+'px';
   s.innerHTML=A.g+M.map((q,j)=>{const cx=A.pl+pw*(j+.5);return barra(cx-bw-1,bw,A.base,A.base-A.Y(q.stip),'inc')+barra(cx+1,bw,A.base,A.base-A.Y(q.pers),'exp')+`<text x="${cx}" y="${H-6}" text-anchor="middle">${W>600?MESI[j].slice(0,3).toLowerCase():MESI[j][0]}</text>`;}).join('');
   el('agw').insertAdjacentHTML('beforeend',`<div class="colonne" style="left:${A.pl}px;grid-template-columns:repeat(12,1fr)">${MESI.map((n,j)=>`<button data-sel="${j}" aria-pressed="${j===FA.sel}" aria-label="${n}"></button>`).join('')}</div>`);}
@@ -872,7 +882,7 @@ function renderPat(){const I=invStats(),C=contiOggi(),conti=sum(C.map(c=>c[1])),
   {const c=S.cfg.inv||{};el('invval').value=c.valore??'';el('invprima').value=c.prima??'';el('invquote').value=c.quotePrima??'';}
   const P=patrimonioMese().slice(-12),n=P.length,pt=p=>p.conti+p.inv;if(pSel!=null&&pSel>=n)pSel=null;const i=pSel??n-1,ult=i===n-1,v=ult?tot:pt(P[i]),d=n>1&&i>0?v-pt(P[i-1]):null;
   el('ptot').innerHTML=`<div class="et">${ult?'Patrimonio di oggi':'Patrimonio a fine '+meseNome(P[i].ym)+' '+P[i].ym.slice(0,4)}</div><div class="num m">${grande(v)}</div><div class="conf" style="min-height:22px">${d==null?(n?'Il grafico cresce di mese in mese.':'In attesa dei saldi dalla banca.'):`<b class="${d<0?'neg':'pos'}">${d<0?'':'+'}${fmt0(d)}</b> rispetto a fine ${meseNome(P[i-1].ym)}`}</div>${n?`<div class="graf" id="pgw"><svg id="pchart" role="img" aria-label="Patrimonio a fine mese"></svg></div>`:''}`;
-  if(n){const s=el('pchart'),W=s.clientWidth||340,H=W>600?250:200,A=assi(W,H,Math.max(100,...P.map(pt),tot)),pw=(W-A.pl)/Math.max(n,6),bw=Math.min(34,pw-8),k=(A.base-12)/A.top;s.setAttribute('viewBox',`0 0 ${W} ${H}`);s.style.height=H+'px';
+  if(n){const s=el('pchart'),W=s.clientWidth||340,H=W>800?310:W>600?250:200,A=assi(W,H,Math.max(100,...P.map(pt),tot)),pw=(W-A.pl)/Math.max(n,6),bw=Math.min(34,pw-8),k=(A.base-12)/A.top;s.setAttribute('viewBox',`0 0 ${W} ${H}`);s.style.height=H+'px';
     s.innerHTML=A.g+P.map((p,j)=>{const x=A.pl+pw*(j+.5)-bw/2,q=[[Math.max(0,j===n-1?conti:p.conti),'p1'],[p.etf,'p2'],...p.alt.map((a,z)=>[a,invCol((AL[z]||{}).nome,z)])].filter(a=>a[0]>0);let y=A.base,g='';
       q.forEach((a,z)=>{const gap=z?2:0,h=Math.max(2,a[0]*k-gap);y-=gap;g+=barra(x,bw,y,h,a[1],z===q.length-1?4:.01);y-=h;});return g+`<text x="${x+bw/2}" y="${H-6}" text-anchor="middle">${pw>34?MESI[+p.ym.slice(5)-1].slice(0,3).toLowerCase():MESI[+p.ym.slice(5)-1][0]}</text>`;}).join('');
     el('pgw').insertAdjacentHTML('beforeend',`<div class="colonne" style="left:${A.pl}px;right:auto;width:${pw*n}px;grid-template-columns:repeat(${n},1fr)">${P.map((p,j)=>`<button data-p="${j}" aria-pressed="${n>1&&j===i}" aria-label="${meseNome(p.ym)}"></button>`).join('')}</div>`);}
