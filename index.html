@@ -94,7 +94,7 @@ button.r{min-height:44px}
 .ob{border-top:1px solid var(--line);padding:12px 0}.ob .ba{height:9px;border-radius:99px;background:var(--soft);overflow:hidden;margin:8px 0 10px}.ob .ba i{background:var(--acc)}
 /* pulsanti, campi, tabelle */
 .b,.g{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:0 18px;border-radius:999px;font-size:14.5px;font-weight:600;cursor:pointer;white-space:nowrap;transition:transform .12s var(--spring)}
-.b{border:0;background:var(--btn);color:var(--btnink)}.g{border:1px solid var(--line2);background:var(--card);color:var(--ink);font-weight:560}.b:active,.g:active,.tabadd:active{transform:scale(.96)}
+.b{text-decoration:none;border:0;background:var(--btn);color:var(--btnink)}.g{border:1px solid var(--line2);background:var(--card);color:var(--ink);font-weight:560}.b:active,.g:active,.tabadd:active{transform:scale(.96)}
 input,select{background:var(--bg);border:1px solid var(--line2);border-radius:14px;min-height:44px;padding:0 14px;font-size:15px}
 #fq{background:var(--card);border-color:var(--line)}
 input[type=file]{min-height:0}
@@ -520,6 +520,7 @@ async function ghSync(){if(!GH)return;if(localStorage.getItem('eb_pending'))ebIn
   catch(e){ghErr=e.message||'errore di rete';}
   if(GH&&await ghPrezzo())changed=true;
   if(GH&&!ghErr&&await ghBanca())changed=true;
+  if(GH&&!ghErr&&await ghScade())changed=true;
   if(GH&&!ghErr)ghRiepilogo();
   ghBusy=false;syncPill();ghStat();if(changed)render();
   if(ghAgain){ghAgain=false;setTimeout(ghSync,300);}}
@@ -747,12 +748,21 @@ function fraseConfronto(ym,g){const pv=ymPiu(ym,-1),v=finoA(speseDi(ym),g);
   if(!intero(pv)){const i=INIZIO();return (i.slice(0,7)===ym&&i.slice(8)!=='01'?`Conto dal ${+i.slice(8)} ${meseNome(ym)}. `:'')+`Il confronto con il mese prima arriva a ${meseNome(primoConfronto())}.`;}
   const p=finoA(speseDi(pv),g),d=Math.round(v)-Math.round(p),tutto=g>=giorniIn(ym);
   return `<b class="${d<=0?'pos':'neg'}">${d===0?'Come':fmt0(Math.abs(d))+(d<0?' in meno':' in più')}</b> ${d===0?'':'rispetto '}a ${meseNome(pv)}${tutto?`, chiuso a ${fmt0(p)}`:`, che al giorno ${g} era a ${fmt0(p)}`}`;}
+// nomi dei negozi come li direbbe una persona: cambia solo ciò che si legge, il testo della banca resta nei dati
+const MARCHI=[[/^amazon prime/i,'Amazon Prime'],[/^(amazon|amzn)\b/i,'Amazon'],[/^prontobus/i,'Prontobus'],[/^honor technologies/i,'Honor'],[/^(apple\.com|apple)\b(?! pay)/i,'Apple'],[/^google\b/i,'Google'],[/^mc ?donald/i,"McDonald's"],[/^burger king/i,'Burger King'],
+  ...['Trenitalia','Italo','Flixbus','Conad','Coop','Esselunga','Lidl','Eurospin','Carrefour','Aldi','Penny','Todis','Netflix','Spotify','Disney','Decathlon','Ikea','Zara','Primark','Unieuro','MediaWorld','Glovo','Deliveroo','Just Eat','Uber','Booking','Airbnb','Ryanair','Easyjet','Vinted','Temu','Shein','Zalando','Ebay','Playstation','Steam','Autogrill','Tigotà','Sephora'].map(n=>[new RegExp('^'+n.replace(' ','[ -]?')+'(?![a-zà-ù])','i'),n])];
+function nome(d){let s=String(d||'').trim();if(/^ricarica di apple pay/i.test(s))return 'Ricarica Apple Pay';if(/^accredito beu\b/i.test(s))return 'Bonifico ricevuto';
+  s=s.replace(/^(paypal|sumup|zettle|nexi|satispay|stripe|sq)\s*\*\s*(?=\S)/i,'').replace(/^(https?:\/\/)?www\./i,'');
+  const b=MARCHI.find(k=>k[0].test(s));if(b)return b[1];
+  s=s.replace(/\*\s*[a-z0-9]*\d[a-z0-9]*$/i,'').replace(/\.(it|com|eu|net|org|shop|store)\b.*$/i,'').replace(/[\s,]+(s\.?r\.?l\.?s?|s\.?p\.?a\.?|s\.?n\.?c\.?|s\.?a\.?s\.?)\.?$/i,'').replace(/\bDir\. ?Lau\b.*$/i,'dir. Laurentina').replace(/^(\S+\s.*\S)\s+(n\.? ?)?\d{2,}$/i,'$1').replace(/[\s\-*.,]+$/,'').trim();
+  return s?Cap(s):String(d||'');}
+const nomeDi=m=>m.manuale?m.desc:nome(m.desc);
 function rigaMov(m,conData){const c=cls(m),g=gruppo(c),t=iso(new Date()),ie=new Date();ie.setDate(ie.getDate()-1);
   const d=m.data===t?'oggi':m.data===iso(ie)?'ieri':new Date(m.data+'T12:00').toLocaleDateString('it-IT',{weekday:'short',day:'numeric'});
   const cat=c.categoria===AN&&g==='Entrate'?'Rimborso di un anticipo':corto(c.categoria||(c.tipo==='Giroconto'?'Spostamento':c.tipo==='Entrata extra'?'Altra entrata':c.tipo==='Spesa'?'Senza categoria':c.tipo));
   const nota=m.sospeso?'in sospeso':c.tipo==='Casa comune'?'carta comune':g==='Spese'&&c.categoria===AN?'da riavere':g==='Spese'&&c.categoria===TR?'rimborsata in busta':'';
   const dove=m.carta?scopo(m):m.conto,v=g==='Spese'?-m.importo:m.importo;
-  return `<button class="tx" data-id="${esc(m.id)}"><span class="ic" ${tinta(c)}>${icona(c)}</span><span class="t"><b>${esc(m.desc)}</b><small>${esc([conData?d:'',conData?cat.toLowerCase():cat,dove===cat?'':dove].filter(Boolean).join(', '))}</small></span><span class="a ${g==='Spostamenti'?'gc':''}"><b class="${g==='Entrate'?'pos':''}">${g==='Entrate'?'+':''}${fmt(g==='Spostamenti'?Math.abs(v):v)}</b>${nota?`<small>${nota}</small>`:''}</span></button>`;}
+  return `<button class="tx" data-id="${esc(m.id)}"><span class="ic" ${tinta(c)}>${icona(c)}</span><span class="t"><b>${esc(nomeDi(m))}</b><small>${esc([conData?d:'',conData?cat.toLowerCase():cat,dove===cat?'':dove].filter(Boolean).join(', '))}</small></span><span class="a ${g==='Spostamenti'?'gc':''}"><b class="${g==='Entrate'?'pos':''}">${g==='Entrate'?'+':''}${fmt(g==='Spostamenti'?Math.abs(v):v)}</b>${nota?`<small>${nota}</small>`:''}</span></button>`;}
 function contiOggi(){const SB=S.saldiBanca||{},R=saldiCalcolati().map(r=>SB[r.k]&&SB[r.k].importo!=null?{...r,calc:+SB[r.k].importo}:r).filter(r=>r.calc!=null).map(r=>[r.l.replace('Conto ',''),r.calc]);
   const t=contantiInTasca();if(t>0.5)R.push(['Contanti in tasca',t]);return R;}
 const daRiavere=()=>sum(S.mov.map(m=>{const c=cls(m);return c.categoria===AN?(c.tipo==='Spesa'||c.tipo==='Entrata extra'?-m.importo:0):0;}));
@@ -816,11 +826,19 @@ function renderUltime(){const ym=ymOggi(),b=el('hgiorno'),st=innerWidth<=1000,gg
   el('ultime').innerHTML=u.map(m=>rigaMov(m,!gg)).join('')||`<p class="vuoto">${gg?'Nessuna spesa in questo giorno.':'Nessuna spesa registrata.'}</p>`;}
 // totali per categoria di un elenco di spese
 const perCat=a=>{const k={};a.forEach(m=>{const c=cls(m).categoria||'Senza categoria';k[c]=(k[c]||0)-m.importo;});return Object.entries(k).map(([k,v])=>({k,v})).filter(r=>Math.abs(r.v)>0.005).sort((x,y)=>y.v-x.v);};
+// quando scade il consenso di ogni banca (lo scrive il collegamento nel repository privato)
+let SCADE={},scadeAt=0;try{SCADE=JSON.parse(localStorage.getItem('spese_scade')||'{}');}catch(e){}
+async function ghScade(){if(Date.now()-scadeAt<10*60e3)return false;try{const r=await fetch(ghUrl('/contents/eb-sessioni.json'),{headers:ghH('application/vnd.github.raw+json'),cache:'no-store'});if(!r.ok)return false;scadeAt=Date.now();
+  const j=await r.json(),n={};Object.entries(j).forEach(([k,v])=>{if(v&&v.valid_until)n[k]=String(v.valid_until).slice(0,10);});const t=JSON.stringify(n);if(t===JSON.stringify(SCADE))return false;SCADE=n;localStorage.setItem('spese_scade',t);return true;}catch(e){return false;}}
 function avvisi(){const oggi=new Date(),ld=lastData(),A=[],banca=Object.keys(S.saldiBanca||{}).length>0,ym=ymOggi(),carica='<label class="b" for="file">Carica</label>';
   const a=(t,s,x='')=>A.push(`<div class="avv"><div><b>${t}</b><span>${s}</span></div>${x}</div>`);
   if(!GH)a('Dati solo su questo dispositivo','Attiva la sincronizzazione nelle impostazioni.','<button class="b" data-vai="imp">Apri</button>');
   if(!ld&&!banca)a('Non ci sono ancora movimenti','Collega la banca o carica una busta paga.',carica);
   else if(ld){const gg=Math.round((oggi-new Date(ld))/864e5);if(gg>(banca?10:35))a('Nessun movimento da '+gg+' giorni',banca?'Controlla il collegamento con la banca.':"Carica l'estratto Revolut più recente.");}
+  {const lim=new Date();lim.setDate(lim.getDate()+14);const sc=Object.entries(SCADE).filter(x=>x[1]<=iso(lim)).sort((x,y)=>x[1]<y[1]?-1:1);
+    const NB={isybank:'isybank',revolut:'Revolut'},per={};if(GH)sc.forEach(([k,d])=>{const f=d<iso(oggi)?'scaduto':d;(per[f]=per[f]||[]).push(NB[k]||k);});
+    Object.entries(per).sort((x,y)=>x[0]==='scaduto'?-1:y[0]==='scaduto'?1:x[0]<y[0]?-1:1).forEach(([d,b])=>{const gg=d==='scaduto'?-1:Math.round((Date.parse(d)-Date.parse(iso(oggi)))/864e5),n=+d.slice(8);
+      a(`Il collegamento con ${esc(b.join(' e '))} ${gg<0?'è scaduto':'scade '+(gg===0?'oggi':gg===1?'domani':(n===8||n===11?"l'":'il ')+n+' '+meseNome(d.slice(0,7)))}`,`${gg<0?'I movimenti non arrivano più. ':''}Apri GitHub, premi "Run workflow" e scegli la banca: ti arriva un'email con il link per autorizzare.${b.length>1?' Ripeti per ogni banca.':''}`,`<a class="b" target="_blank" rel="noopener" href="https://github.com/${encodeURIComponent(GH.u)}/${encodeURIComponent(GH.r)}/actions/workflows/banca-collega.yml">Rinnova</a>`);});}
   const pv=ymPiu(ym,-1),manca=k=>!S.buste.some(b=>b.anno===+k.slice(0,4)&&b.mese===+k.slice(5));
   if(ld&&S.buste.length&&manca(pv)&&pv+'-31'>=INIZIO())a('Manca la busta paga di '+meseNome(pv),"È l'unico file da caricare",carica);
   else if(ld&&oggi.getDate()>=27&&manca(ym))a('Manca la busta paga di '+meseNome(ym),"È l'unico file da caricare",carica);
@@ -847,7 +865,7 @@ function renderMov(){const [lo,hi]=limiti(),tutti=!FM.ym;
   const ord=['Personale','Trasferte','Anticipi','Abbonamenti'],K=['Tutte',...[...new Set(Object.values(S.cfg.carte))].sort((x,z)=>(ord.indexOf(x)+9)%9-(ord.indexOf(z)+9)%9),...(S.mov.some(m=>m.conto==='Contanti')?['Contanti']:[])];
   el('mcarte').innerHTML=K.map(n=>`<button data-k="${esc(n)}" aria-pressed="${FM.carta===n}">${n==='Tutte'?'Tutte le carte':esc(n)}</button>`).join('');
   const q=FM.q.trim().toLowerCase(),V=S.mov.filter(m=>{if(!tutti&&!m.data.startsWith(FM.ym))return false;const c=cls(m);
-    return (FM.tipo==='Tutti'||gruppo(c)===FM.tipo)&&(FM.carta==='Tutte'||(FM.carta==='Contanti'?m.conto==='Contanti':m.carta&&scopo(m)===FM.carta))&&(!q||[m.desc,m.rif,m.contro,c.categoria,corto(c.categoria||'')].join(' ').toLowerCase().includes(q));});
+    return (FM.tipo==='Tutti'||gruppo(c)===FM.tipo)&&(FM.carta==='Tutte'||(FM.carta==='Contanti'?m.conto==='Contanti':m.carta&&scopo(m)===FM.carta))&&(!q||[m.desc,nomeDi(m),m.rif,m.contro,c.categoria,corto(c.categoria||'')].join(' ').toLowerCase().includes(q));});
   const sp=a=>sum(a.map(m=>cls(m).tipo==='Spesa'?-m.importo:0)),nS=V.filter(m=>gruppo(cls(m))==='Spese').length,fuori=sum(V.map(m=>{const c=cls(m);return c.tipo==='Spesa'&&!mia(c)?-m.importo:0;}));
   const altro=FM.tipo==='Entrate'||FM.tipo==='Spostamenti',com=sum(V.map(m=>cls(m).tipo==='Casa comune'?-m.importo:0));
   el('msomma').innerHTML=`<div class="tot">${fmt(altro?sum(V.map(m=>Math.abs(m.importo))):sp(V))}</div><div class="muted">${altro?V.length+(V.length===1?' movimento':' movimenti'):nS+(nS===1?' spesa':' spese')+(fuori>0.005?`, di cui ${fmt(fuori)} che ti restituiscono`:'')+(com>0.005?`. Con la carta comune: ${fmt(com)}, a parte`:'')}</div>`;
@@ -877,7 +895,7 @@ let editMov=null; // id: la sincronizzazione può sostituire S mentre la scheda 
 const movAperto=()=>S.mov.find(x=>x.id===editMov);
 function apriMov(id){const m=S.mov.find(x=>x.id===id);if(!m)return;editMov=m.id;const c=cls(m),chip=(l,k,on)=>`<button data-s="${esc(k)}" aria-pressed="${!!on}">${esc(l)}</button>`;
   el('msub').textContent=new Date(m.data+'T12:00').toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+', '+m.conto+(m.carta?`, carta ${scopo(m)} (${m.carta})`:'')+(m.sospeso?', in sospeso':'');
-  el('mtitle').textContent=m.desc;el('mamt').textContent=(m.importo>0?'+':'')+fmt(m.importo);el('mref').textContent=[m.rif,m.contro].filter(Boolean).join(', ');
+  el('mtitle').textContent=nomeDi(m);el('mamt').textContent=(m.importo>0?'+':'')+fmt(m.importo);el('mref').textContent=[nomeDi(m)!==m.desc?'Per la banca: '+m.desc:'',m.rif,m.contro].filter(Boolean).join(', ');
   const spesa=c.tipo==='Spesa'||c.tipo==='Casa comune',cats=S.cfg.cats.map(k=>chip(corto(k[0]),'c|'+k[0],spesa&&c.categoria===k[0])).join('');
   const alt=chip('Spostamento tra conti','t|Giroconto',c.tipo==='Giroconto'),E=c.tipo==='Entrata extra';
   el('mscelte').innerHTML=m.importo>0?`<h3>Che entrata è</h3><div class="chips">${chip('Stipendio','t|Stipendio',c.tipo==='Stipendio')+chip('Rimborso di un anticipo','e|'+AN,E&&c.categoria===AN)+chip('Regalo ricevuto','e|Regalo ricevuto',E&&c.categoria==='Regalo ricevuto')+chip('Altra entrata','e|',E&&c.categoria!==AN&&c.categoria!=='Regalo ricevuto')+alt}</div><details ${spesa?'open':''}><summary>È il rimborso di un acquisto</summary><div class="chips">${cats}</div></details>`:
@@ -922,7 +940,7 @@ function renderAnalisi(){const [lo,hi]=limiti(),anno=FA.modo==='anno';
   const car=Object.entries(R.carte).map(([k,a])=>[k==='Nessuna'?'Senza carta':k,anno?sum(a):a[i]]).filter(c=>Math.abs(c[1])>0.005).sort((a,b)=>b[1]-a[1]);
   if(car.length)L+=`<div class="card"><div class="testa"><h2>Per carta</h2></div>${car.map(([k,v])=>R1(esc(k),fmt(v))).join('')}</div>`;
   if(anno&&(M.tr||M.rimbT||M.an||M.rimbA))L+=`<div class="card"><div class="testa"><h2>Trasferte e anticipi</h2></div>${R1('Trasferte pagate',fmt(M.tr))+R1('Rimborsate in busta',fmt(M.rimbT))+R1('Anticipi pagati',fmt(M.an))+R1('Anticipi rimborsati',fmt(M.rimbA))}</div>`;
-  const ric=ricorrenti();L+=`<div class="card"><div class="testa"><h2>Abbonamenti e ricorrenti</h2></div>`+(ric.length?ric.map(r=>`<div class="r"><span>${esc(r.nome)}<br><small class="muted">${fmt0(r.media*12)} l'anno</small></span><span>${fmt(r.media)}</span></div>`).join('')+`<div class="r forte"><span>Totale al mese</span><span>${fmt(sum(ric.map(r=>r.media)))}</span></div>`:'<p class="muted">Compaiono da soli quando un pagamento simile si ripete in due mesi diversi.</p>')+'</div>';
+  const ric=ricorrenti();L+=`<div class="card"><div class="testa"><h2>Abbonamenti e ricorrenti</h2></div>`+(ric.length?ric.map(r=>`<div class="r"><span>${esc(nome(r.nome))}<br><small class="muted">${fmt0(r.media*12)} l'anno</small></span><span>${fmt(r.media)}</span></div>`).join('')+`<div class="r forte"><span>Totale al mese</span><span>${fmt(sum(ric.map(r=>r.media)))}</span></div>`:'<p class="muted">Compaiono da soli quando un pagamento simile si ripete in due mesi diversi.</p>')+'</div>';
   el('alato').innerHTML=L;}
 function annoGrafico(R,y){const M=R.M,box=el('aanno'),now=ymOggi();if(FA.sel==null||FA.sy!==y){FA.sy=y;FA.sel=y===+now.slice(0,4)?+now.slice(5)-1:11;}const m=M[FA.sel];
   box.innerHTML=`<div class="testa"><h2>Mese per mese</h2></div><div class="leg"><span><i style="background:var(--inc)"></i>Stipendio</span><span><i style="background:var(--exp)"></i>Spese personali</span></div><div class="graf" id="agw"><svg id="chart" role="img" aria-label="Stipendio e spese personali per mese"></svg></div>
