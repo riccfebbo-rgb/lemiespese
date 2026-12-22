@@ -222,7 +222,7 @@ main section.entra>*{animation:rise .45s var(--ease) both}main section.entra>:nt
 </div>
 </main>
 <div id="tip" role="status"></div>
-<dialog id="mdlg" aria-labelledby="mtitle"><div class="muted" id="msub"></div><h2 id="mtitle" style="margin-top:2px"></h2><div class="sheet-amt" id="mamt"></div><div class="muted" id="mref"></div><p class="neg" id="mno" role="alert"></p><div id="mscelte"></div><p class="muted" id="mnota"></p>
+<dialog id="mdlg" aria-labelledby="mtitle"><div class="muted" id="msub"></div><h2 id="mtitle" tabindex="-1" autofocus style="margin-top:2px;outline:0"></h2><div class="sheet-amt" id="mamt"></div><div class="muted" id="mref"></div><div id="mimpw" class="hide"><label for="mimp">Cambia importo (€)</label><div class="nuovo" style="margin-top:0"><input id="mimp" inputmode="decimal" autocomplete="off" aria-describedby="mno"><button class="b" id="mimpok">Salva</button></div></div><p class="neg" id="mno" role="alert"></p><div id="mscelte"></div><p class="muted" id="mnota"></p>
   <div class="row"><button class="g neg" id="mdel">Elimina</button><button class="g" id="mchiudi">Chiudi</button></div></dialog>
 <dialog id="pdlg" aria-labelledby="ptit"><h2 id="ptit">Anticipi da riavere</h2><div class="sheet-amt" id="pquanto"></div><div id="plista"></div><p class="muted" style="margin:14px 0 0;font-size:13px">Se te li ridanno con un bonifico, apri quel movimento, scegli "Rimborso di un anticipo" e poi il nome.</p>
   <div class="row"><button class="g" id="ptutti">Vedi i movimenti</button><button class="g" id="pchiudi">Chiudi</button></div></dialog>
@@ -939,7 +939,7 @@ let editMov=null; // id: la sincronizzazione può sostituire S mentre la scheda 
 const movAperto=()=>S.mov.find(x=>x.id===editMov);
 function apriMov(id){const m=S.mov.find(x=>x.id===id);if(!m)return;editMov=m.id;const c=cls(m),chip=(l,k,on)=>`<button data-s="${esc(k)}" aria-pressed="${!!on}">${esc(l)}</button>`;
   el('msub').textContent=new Date(m.data+'T12:00').toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+', '+m.conto+(m.carta?`, carta ${scopo(m)} (${m.carta})`:'')+(m.sospeso?', in sospeso':'');
-  el('mno').textContent='';el('mtitle').textContent=nomeDi(m);el('mamt').textContent=(m.importo>0?'+':'')+fmt(m.importo);el('mref').textContent=[!m.manuale&&nomeDi(m)!==m.desc?'Per la banca: '+m.desc:'',m.rif,m.contro].filter(Boolean).join(', ');
+  el('mimpw').classList.toggle('hide',!m.manuale);el('mimp').value=Math.abs(m.importo).toFixed(2).replace('.',',');el('mno').textContent='';el('mtitle').textContent=nomeDi(m);el('mamt').textContent=(m.importo>0?'+':'')+fmt(m.importo);el('mref').textContent=[!m.manuale&&nomeDi(m)!==m.desc?'Per la banca: '+m.desc:'',m.rif,m.contro].filter(Boolean).join(', ');
   const spesa=c.tipo==='Spesa'||c.tipo==='Casa comune',cats=S.cfg.cats.map(k=>chip(corto(k[0]),'c|'+k[0],spesa&&c.categoria===k[0])).join('');
   const alt=chip('Spostamento tra conti','t|Giroconto',c.tipo==='Giroconto'),E=c.tipo==='Entrata extra';
   const R=resi(),rp=R.di.get(m.id),dm=d=>new Date(d+'T12:00').toLocaleDateString('it-IT',{day:'numeric',month:'long'}),acq=m.importo>0&&!m.manuale?acquistiPer(m):[];
@@ -952,6 +952,12 @@ function acquistiPer(m){const R=resi(),rp=R.di.get(m.id),neg=rimborsabile(cls0(m
   return S.mov.filter(p=>p===rp||acquisto(p)&&p.data<=m.data&&-p.importo-(R.su.get(p.id)||0)>=m.importo-0.005).map(p=>[p,v(p)]).sort((a,b)=>b[1]-a[1]||b[0].importo-a[0].importo).slice(0,6).map(x=>x[0]);}
 function segnaChi(m,n){n=nomeGiusto(n);if(!n)return;const no=m.importo>0&&cls(m).tipo==='Entrata extra'&&noRimborso(n,m.importo,m);if(no)return bloccato(no);const v=m.manuale&&daContanti(m);m.chi=n;if(v)m.desc=m.desc.replace(v,()=>n);el('mdlg').close();save();render();msg(frasePers(n));}
 const bloccato=t=>{const p=el('mno');p.textContent=t+' Se non è un rimborso, scegli "Regalo ricevuto" o "Altra entrata".';p.scrollIntoView({block:'nearest'});};
+// solo i contanti scritti a mano: quelli della banca hanno l'importo vero
+function cambiaImporto(){const m=movAperto();if(!m||!m.manuale)return;const v=Math.round(eur(el('mimp').value)*100)/100,c=cls(m),prima=Math.abs(m.importo);
+  if(!v){el('mno').textContent='Scrivi un importo maggiore di zero.';el('mimp').focus();return;}
+  const no=m.importo>0&&v>prima&&c.tipo==='Entrata extra'&&noRimborso(chiDi(m,c),v,m);if(no){el('mno').textContent=no;el('mimp').focus();return;}
+  m.importo=m.importo<0?-v:v;el('mdlg').close();save();render();msg(v===prima?'Salvato.':`Importo cambiato da ${fmt(prima)} a ${fmt(v)}.`);}
+el('mimpok').onclick=cambiaImporto;el('mimp').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();cambiaImporto();}};
 el('mscelte').onkeydown=e=>{const m=movAperto();if(e.key==='Enter'&&e.target.id==='mchi'&&m){e.preventDefault();segnaChi(m,e.target.value);}};
 el('mscelte').onclick=e=>{const b=e.target.closest('[data-s]'),m=movAperto();if(m&&e.target.closest('[data-nuovo]')){if(el('mchi').value.trim())segnaChi(m,el('mchi').value);else el('mchi').focus();return;}if(!b||!m)return;const i=b.dataset.s.indexOf('|'),k=b.dataset.s.slice(0,i),v=b.dataset.s.slice(i+1),c=cls(m);
   if(k==='p')return segnaChi(m,v);
@@ -1081,7 +1087,8 @@ function openCash(mode,pre,chi){const n=new Date();document.getElementById('cd')
   ['cde','cim','cper','cchi','crimb','creg'].forEach(id=>document.getElementById(id).value='');if(pre)document.getElementById('creg').value=String(pre).replace('.',',');
   document.getElementById('cca').innerHTML=catOptions('Altro');document.querySelectorAll('.nomi').forEach(d=>d.innerHTML=nomiNoti().slice(0,8).map(n=>`<button type="button">${esc(n)}</button>`).join(''));
   if(chi){el('cchi').value=chi;el('crimb').value=restaDi(chi).toFixed(2).replace('.',',');}setCMode(mode||'spesa');document.getElementById('dlg').showModal();}
-const eur=v=>{const x=parseFloat(String(v||'').replace(/\./g,'').replace(',','.'));return x>0?x:0;};
+const eur=v=>{v=String(v||'').replace(/[\s€]/g,'');const x=parseFloat(/^\d+\.\d{1,2}$/.test(v)?v:v.replace(/\./g,'').replace(',','.')); // 12.50 vale 12,50
+  return x>0?x:0;};
 document.getElementById('dlg').addEventListener('close',()=>{const dl=document.getElementById('dlg');if(dl.returnValue!=='ok')return;const dt=document.getElementById('cd').value;if(!dt)return;const base='man|'+Date.now();
   if(cMode==='spesa'){const im=eur(document.getElementById('cim').value),de=document.getElementById('cde').value.trim();if(!im||!de)return;
     S.mov.push({id:base,data:dt,desc:de,importo:-im,conto:'Contanti',carta:null,rif:'',contro:'',manuale:true,manCat:document.getElementById('cca').value,manTipo:'Spesa',...(el('cca').value===AN&&el('cper').value.trim()?{chi:nomeGiusto(el('cper').value)}:{})});}
