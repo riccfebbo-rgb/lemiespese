@@ -38,7 +38,9 @@ main{margin-left:220px}
 #top,.wrap{max-width:1840px;margin-left:auto;margin-right:auto;padding-left:32px;padding-right:32px}
 #top{display:flex;align-items:center;gap:8px;padding-top:24px;padding-bottom:16px}
 #top h1{margin:0 0 0 4px;flex:1;font-size:24px;line-height:1.2;font-weight:640;letter-spacing:-.03em}
-#sync{border:0;background:none;color:var(--ink2);font-size:13px;min-height:44px;padding:0 6px}#sync.warn{color:var(--bad);font-weight:600}
+#sync{display:inline-flex;align-items:center;gap:9px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink2);font-size:13.5px;font-weight:560;min-height:44px;padding:0 16px 0 13px;white-space:nowrap;transition:border-color .15s,color .15s}#sync svg{width:21px;height:21px;flex:none;color:var(--acctxt)}#sync.warn,#sync.warn svg{color:var(--bad)}#sync{position:relative}#sync .ok{opacity:0}#sync.gira{color:var(--ink);border-color:transparent}#sync.gira .fr{animation:giu .8s var(--ease) infinite}#sync.gira .nu{animation:nuvola 1.6s ease-in-out infinite}#sync.gira::before{content:'';position:absolute;inset:-1px;border-radius:inherit;padding:2px;background:conic-gradient(from var(--gir),transparent 55%,var(--acc) 92%,transparent);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:giro 1.1s linear infinite;pointer-events:none}#sync.fatto{color:var(--acctxt);border-color:var(--acc);background:var(--tint)}#sync.fatto .fr{opacity:0}#sync.fatto .ok{opacity:1;stroke-width:2.2;stroke-dasharray:1;animation:spunta .4s var(--ease) both}#sync.fatto svg{animation:salto .45s var(--spring)}
+@property --gir{syntax:'<angle>';inherits:false;initial-value:0deg}@keyframes giro{to{--gir:360deg}}@keyframes giu{0%{transform:translateY(-5px);opacity:0}45%,60%{transform:none;opacity:1}100%{transform:translateY(5px);opacity:0}}@keyframes nuvola{50%{transform:translateY(-1.5px)}}@keyframes spunta{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}@keyframes salto{0%{transform:scale(.8)}60%{transform:scale(1.18)}}
+@media (hover:hover){#sync:hover{border-color:var(--ink2);color:var(--ink)}}#sync:active{transform:scale(.97)}
 .tondo{width:44px;height:44px;flex:none;border:1px solid var(--line);border-radius:50%;background:var(--card);color:var(--ink2);display:grid;place-items:center;padding:0}.tondo svg{width:20px;height:20px}body.v-imp .tondo{color:var(--acctxt);background:var(--tint)}
 .wrap{padding-bottom:48px}
 section{display:flex;flex-direction:column;gap:16px}
@@ -139,7 +141,7 @@ main section.entra>*{animation:rise .45s var(--ease) both}main section.entra>:nt
 @media (max-width:820px){
  #side{display:none}main{margin-left:0}
  #top{padding:calc(18px + env(safe-area-inset-top)) 16px 14px}
- #top h1{font-size:20px;white-space:nowrap;margin-left:2px}#sync{font-size:12.5px;padding:0 2px}
+ #top h1{font-size:20px;white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis;margin-left:2px}#sync{font-size:12.5px;padding:0 12px 0 10px;gap:7px}
  #hcat{display:none}.htop .seg{width:100%}
  .wrap{padding:0 16px calc(110px + env(safe-area-inset-bottom))}
  #tabs{position:fixed;z-index:20;left:14px;right:14px;max-width:520px;margin:0 auto;bottom:calc(12px + env(safe-area-inset-bottom));height:68px;padding:0 6px;border-radius:999px;background:var(--card);border:1px solid var(--line);box-shadow:var(--shl);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center}
@@ -150,7 +152,7 @@ main section.entra>*{animation:rise .45s var(--ease) both}main section.entra>:nt
  input,select{font-size:16px!important}
  dialog{margin:auto 0 0;width:100%;max-width:100%;border-radius:28px 28px 0 0;padding-bottom:calc(24px + env(safe-area-inset-bottom))}
 }
-@media (max-width:380px){.num{font-size:48px}#sync{font-size:12px}}
+@media (max-width:380px){.num{font-size:48px}#sync{font-size:12px;padding:0 10px 0 8px}}@media (max-width:420px){#sync .lu{display:none}}@media (min-width:421px){#sync .st{display:none}}
 @media (prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -162,7 +164,7 @@ main section.entra>*{animation:rise .45s var(--ease) both}main section.entra>:nt
 </aside>
 <nav id="tabs" aria-label="Pagine"></nav>
 <main>
-<header id="top"><h1 id="ttl">Home</h1><button id="sync"></button><button class="tondo" id="gear" aria-label="Impostazioni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button></header>
+<header id="top"><h1 id="ttl">Home</h1><button id="sync"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="nu" d="M7.5 18.5H7a4.5 4.5 0 0 1-.6-8.96 6 6 0 0 1 11.5 1.02A4 4 0 0 1 17.5 18.5H16.5"/><path class="fr" d="M12 12.5v7.5M9.3 17.4l2.7 2.7 2.7-2.7"/><path class="ok" pathLength="1" d="M8.8 16.2l2.3 2.3 4.3-4.6"/></svg><span id="synct"></span></button><button class="tondo" id="gear" aria-label="Impostazioni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button></header>
 <div class="wrap">
 <div id="msgs" role="status"></div>
 <input type="file" id="file" accept=".pdf,application/pdf" multiple hidden>
@@ -557,9 +559,12 @@ function mergeState(a,b){if(!a||!a.mov)return b;if(!b||!b.mov)return a;
    R.cfg.carte={...(co.carte||{}),...(cn.carte||{})};}
   R.cfg.regole={...(od.cfg&&od.cfg.regole||{}),...(nw.cfg&&nw.cfg.regole||{})};
   return R;}
-async function syncOra(){if(!GH||ghErr&&!GH){go('imp');return;}if(ghBusy)return;localStorage.removeItem('spese_banca_avvio2');bancaEsito=null;await ghSync();syncPill();await new Promise(r=>setTimeout(r,800));msg(ghErr?'Sincronizzazione non riuscita: '+ghErr:'Sincronizzato ✓'+(bancaEsito==null?'':bancaEsito===204?' · banca: aggiornamento richiesto':bancaEsito===403?' · banca: manca il permesso Actions sul codice':' · banca: errore '+bancaEsito));}
-function syncPill(){const p=document.getElementById('sync');if(!p)return;const h=ghLast?ghLast.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'}):'';
-  p.className=!GH||ghErr?'warn':'';p.textContent=!GH?'Non sincronizzato':ghBusy&&!ghLast?'Aggiorno…':ghErr?'Non aggiornato':'Aggiornato'+(h?' '+h:'');p.title=ghErr||'Tocca per aggiornare';}
+var syncMano=false,syncFatto=false; // il giro si vede solo quando tocchi tu, non negli aggiornamenti in sottofondo
+async function syncOra(){if(!GH||ghErr&&!GH){go('imp');return;}if(syncMano)return;syncMano=true;syncFatto=false;syncPill();for(let i=0;ghBusy&&i<50;i++)await new Promise(r=>setTimeout(r,200));localStorage.removeItem('spese_banca_avvio2');bancaEsito=null;try{await ghSync();await new Promise(r=>setTimeout(r,800));}finally{syncMano=false;syncFatto=!ghErr;syncPill();setTimeout(()=>{syncFatto=false;syncPill();},1800);}msg(ghErr?'Sincronizzazione non riuscita: '+ghErr:'Sincronizzato ✓'+(bancaEsito==null?'':bancaEsito===204?' · banca: aggiornamento richiesto':bancaEsito===403?' · banca: manca il permesso Actions sul codice':' · banca: errore '+bancaEsito));}
+function syncPill(){const p=document.getElementById('sync');if(!p)return;const h=ghLast?ghLast.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'}):'',gira=!!GH&&(syncMano||ghBusy&&!ghLast);
+  p.className=(!GH||ghErr?'warn':'')+(gira?' gira':syncFatto?' fatto':'');
+  document.getElementById('synct').innerHTML=!GH?'<span class="lu">Non sincronizzato</span><span class="st">Attiva</span>':gira?'Aggiorno…':ghErr?'Non aggiornato':'<span class="lu">Aggiornato </span>'+h;
+  p.title=!GH?'Attiva la sincronizzazione':ghErr||'Aggiorna adesso';p.setAttribute('aria-label',!GH?'Attiva la sincronizzazione':'Aggiorna adesso'+(ghErr?', ultimo tentativo non riuscito':h?', ultimo aggiornamento alle '+h:''));}
 const fmt=v=>(v<0?'-':'')+Math.abs(v).toLocaleString('it-IT',{minimumFractionDigits:2,maximumFractionDigits:2,useGrouping:'always'})+' €';
 const fmt0=v=>(v<0?'-':'')+Math.abs(Math.round(v)).toLocaleString('it-IT',{useGrouping:'always'})+' €';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
