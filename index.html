@@ -539,7 +539,7 @@ async function ghSync(){if(!GH)return;if(Cassa.get('eb_pending'))ebInvia();banca
   if(GH&&await ghPrezzo())changed=true;
   if(GH&&!ghErr&&await ghBanca())changed=true;
   if(GH&&!ghErr&&await ghScade())changed=true;
-  if(GH&&!ghErr)ghRiepilogo();
+  if(GH&&!ghErr){ghRiepilogo();Cassa.comune();}
   ghBusy=false;syncPill();ghStat();if(changed)render();
   if(ghAgain){ghAgain=false;setTimeout(ghSync,300);}}
 function ghSchedule(){if(!GH)return;clearTimeout(ghTimer);ghTimer=setTimeout(ghSync,1200);}
@@ -1200,7 +1200,7 @@ ghStat();ghSync();
 <script>
 // ---------- blocco all'apertura
 // I dati sul dispositivo sono cifrati (AES-GCM) con una chiave casuale. La chiave è conservata solo "chiusa"
-// dal PIN, dal codice di recupero e, dove il dispositivo lo permette, dal volto o dall'impronta (WebAuthn PRF).
+// dal PIN, dal codice di recupero (gli stessi su tutti i dispositivi, vedi blocco.json) e, dove il dispositivo lo permette, dal volto o dall'impronta (WebAuthn PRF).
 // Il programma vero (script #app) parte solo dopo lo sblocco. Cassa sostituisce localStorage per i dati riservati.
 const Cassa=(()=>{
   const LK='spese_blocco_v1',TENT='spese_blocco_tentativi',DOPO='spese_blocco_dopo',DASYNC='spese_da_sync',PRE='enc1:';
@@ -1209,7 +1209,7 @@ const Cassa=(()=>{
   const $=i=>document.getElementById(i),html=document.documentElement,ls=localStorage,sub=window.crypto&&crypto.subtle;
   const b64=u=>{u=new Uint8Array(u);let o='';for(let i=0;i<u.length;i+=0x8000)o+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(o);};
   const deb=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)),rnd=n=>crypto.getRandomValues(new Uint8Array(n)),txt=new TextEncoder();
-  let conf=leggi(),grezzo=ls.getItem(LK),chiave=null,dek=null,mem={},coda={},attiva=false,partita=false,chiudendo=false;
+  let conf=leggi(),grezzo=ls.getItem(LK),chiave=null,dek=null,maestra=null,mem={},coda={},attiva=false,partita=false,chiudendo=false;
   function leggi(){try{return JSON.parse(ls.getItem(LK)||'null');}catch(e){return null;}}
   function salvaConf(){grezzo=JSON.stringify(conf);ls.setItem(LK,grezzo);}
   // --- cifratura
@@ -1218,7 +1218,7 @@ const Cassa=(()=>{
   const apri=(k,x)=>sub.decrypt({name:'AES-GCM',iv:deb(x.iv)},k,deb(x.ct));
   async function daSegreto(s,sale,giri){const k=await sub.importKey('raw',txt.encode(s),'PBKDF2',false,['deriveBits']);return imp(await sub.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:sale,iterations:giri},k,256));}
   async function daVolto(prf){const k=await sub.importKey('raw',prf,'HKDF',false,['deriveBits']);return imp(await sub.deriveBits({name:'HKDF',hash:'SHA-256',salt:new Uint8Array(32),info:txt.encode('le-mie-spese')},k,256));}
-  async function chiudiCon(s,k){const sale=rnd(16);return {sale:b64(sale),giri:GIRI,...await cifra(await daSegreto(s,sale,GIRI),k)};}
+  async function chiudiCon(s,k){const sale=rnd(16);return {t:Date.now(),sale:b64(sale),giri:GIRI,...await cifra(await daSegreto(s,sale,GIRI),k)};}
   async function apriCon(s,x){try{return new Uint8Array(await apri(await daSegreto(s,deb(x.sale),x.giri),x));}catch(e){return null;}}
   const impacca=async(k,v)=>{const x=await cifra(k,txt.encode(v));return PRE+x.iv+':'+x.ct;};
   // --- lettura e scrittura
@@ -1230,15 +1230,43 @@ const Cassa=(()=>{
   const finito=()=>Promise.all(Object.values(coda));
   async function carica(raw){const k=await imp(raw),m={};
     for(const n of RISERVATI){const v=ls.getItem(n);if(v==null)continue;m[n]=v.startsWith(PRE)?new TextDecoder().decode(await apri(k,{iv:v.split(':')[1],ct:v.split(':')[2]})):v;}
-    chiave=raw;dek=k;mem=m;attiva=true;
+    chiave=raw;dek=k;mem=m;attiva=true;maestra=conf.comune?new Uint8Array(await apri(k,conf.comune)):raw;
     for(const n in m)if(!ls.getItem(n).startsWith(PRE))ls.setItem(n,await impacca(k,m[n]));}
   async function accendi(nuova,raw){const k=await imp(raw);if(partita)await finito();
     const pronti={};for(const n of RISERVATI){for(;;){const v=ls.getItem(n);if(v==null)break;pronti[n]=[v,await impacca(k,v)];if(ls.getItem(n)===v)break;}}
     for(const n in pronti)if(ls.getItem(n)!==pronti[n][0])return accendi(nuova,raw);
     conf=nuova;try{salvaConf();for(const n in pronti){ls.setItem(n,pronti[n][1]);mem[n]=pronti[n][0];}}
     catch(e){ls.removeItem(LK);for(const n in pronti)ls.setItem(n,pronti[n][0]);conf=null;mem={};throw e;}
-    chiave=raw;dek=k;attiva=true;ls.removeItem(DOPO);}
-  async function spegni(){await finito();const m={...mem};ls.removeItem(LK);attiva=false;for(const n in m)ls.setItem(n,m[n]);conf=null;grezzo=null;mem={};chiave=dek=null;ls.setItem(DOPO,'1');}
+    chiave=maestra=raw;dek=k;attiva=true;ls.removeItem(DOPO);}
+  async function spegni(){await finito();const m={...mem};ls.removeItem(LK);attiva=false;for(const n in m)ls.setItem(n,m[n]);conf=null;grezzo=null;mem={};chiave=dek=maestra=null;ls.setItem(DOPO,'1');}
+  // --- un solo PIN per tutti i dispositivi
+  // PIN e codice chiudono la chiave "maestra", uguale ovunque: la copia chiusa sta in blocco.json nel repository privato.
+  // Di solito la maestra cifra anche i dati; un dispositivo che aveva già un suo blocco tiene la sua chiave, chiusa dalla maestra (conf.locale).
+  const daMaestra=async m=>conf.locale?new Uint8Array(await apri(await imp(m),conf.locale)):m;
+  const idDi=async m=>b64(await sub.digest('SHA-256',m)).slice(0,16);
+  async function remoto(metodo,corpo){const g=JSON.parse(get('spese_gh_v1')||'null');if(!g)return null;
+    const r=await fetch(`https://api.github.com/repos/${encodeURIComponent(g.u)}/${encodeURIComponent(g.r)}/contents/blocco.json`+(metodo?'':'?t='+Date.now()),{method:metodo||'GET',cache:'no-store',headers:{Authorization:'Bearer '+g.k,Accept:'application/vnd.github+json'},body:corpo&&JSON.stringify(corpo)});
+    if(r.status===404&&!metodo)return {};if(!r.ok)throw new Error('GitHub '+r.status);const j=await r.json();
+    return metodo?j:{sha:j.sha,dati:JSON.parse(atob(j.content.replace(/\s/g,'')))};}
+  const pubblica=async sha=>remoto('PUT',{message:'PIN dell\'app',content:btoa(JSON.stringify({v:1,id:await idDi(maestra),pin:conf.pin,codice:conf.codice})),...(sha?{sha}:{})});
+  let visto=0,altro=null,rimandato=false,inCorso=false;
+  async function comune(forza){if(!attiva||!conf||inCorso||(!forza&&Date.now()-visto<5*60e3))return;inCorso=true;
+    try{const x=await remoto();if(!x)return;visto=Date.now();const d=x.dati;if(!d){await pubblica();return;}
+      if(d.id!==await idDi(maestra)){altro=x;stato();if(!rimandato&&libera()&&!html.classList.contains('chiuso')){rimandato=true;await unisci();parti();}return;}
+      altro=null;let mio=false,suo=false;for(const c of ['pin','codice']){const a=conf[c].t||0,b=d[c].t||0;if(b>a){conf[c]=d[c];suo=true;}else if(a>b)mio=true;}
+      if(suo)salvaConf();if(mio)await pubblica(x.sha);}
+    catch(e){}finally{inCorso=false;}}
+  const libera=()=>!document.querySelector('dialog[open]')&&!/^(INPUT|SELECT)$/.test((document.activeElement||{}).tagName||'');
+  // chiede il PIN (o il codice) già in uso sugli altri dispositivi: restituisce la maestra, 'nuovo' o null
+  function chiediComune(d,rinvia,nuovo){return new Promise(ok=>{const uno=()=>schermo({tit:'Scrivi il tuo PIN',txt:'È lo stesso che usi già sugli altri dispositivi.',campo:'pin',vai:async v=>{const a=aspetta();if(a)return a;const m=await apriCon(v,d.pin);if(!m)return sbagliato();ls.removeItem(TENT);ok(m);},
+      az:[['Non lo ricordo',due],[rinvia,()=>ok(null),'testo']]});
+    const due=()=>schermo({tit:'PIN dimenticato',txt:'Scrivi il codice di recupero, oppure '+nuovo.txt,campo:'testo',vai:async v=>{const m=await apriCon(pulisci(v),d.codice);if(!m)return 'Codice non valido. Controlla di averlo copiato tutto.';ok(m);},
+      az:[['Continua',()=>$('blform').requestSubmit(),'b'],[nuovo.tit,()=>ok('nuovo')],['Indietro',uno,'testo']]});uno();});}
+  // questo dispositivo ha un PIN diverso dagli altri: ne resta uno solo
+  async function unisci(){const x=altro;if(!x)return false;const m=await chiediComune(x.dati,'Più tardi',{tit:'Usa il PIN di questo dispositivo',txt:'tieni il PIN di questo dispositivo anche per gli altri.'});if(!m)return false;
+    schermo({tit:'Un attimo…'});if(m==='nuovo')await pubblica(x.sha);
+    else{const l=await cifra(await imp(m),chiave),c=await cifra(dek,m);conf.locale=l;conf.comune=c;conf.pin=x.dati.pin;conf.codice=x.dati.codice;maestra=m;salvaConf();}
+    altro=null;avviso('Ora il PIN è lo stesso su tutti i dispositivi.');return true;}
   // --- volto o impronta
   const ua=navigator.userAgent,ios=/iPhone|iPad/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1);
   const VOLTO=ios?'Face ID':/Macintosh/.test(ua)?'Touch ID':/Android/.test(ua)?'impronta o volto':'riconoscimento del dispositivo';
@@ -1274,31 +1302,37 @@ const Cassa=(()=>{
   // tentativi: dopo 5 errori si aspetta, ogni volta di più
   const tent=()=>{try{return JSON.parse(ls.getItem(TENT))||{n:0,fino:0};}catch(e){return {n:0,fino:0};}};
   const aspetta=()=>{const s=Math.ceil((tent().fino-Date.now())/1000);return s>0?`Troppi tentativi. Riprova tra ${s>90?Math.ceil(s/60)+' minuti':s+' secondi'}.`:'';};
-  function sbagliato(){const t=tent();t.n++;if(t.n>=5)t.fino=Date.now()+Math.min(30*2**(t.n-5),900)*1000;ls.setItem(TENT,JSON.stringify(t));return aspetta()||'PIN sbagliato.';}
+  function sbagliato(){const t=tent();t.n++;if(t.n>=5)t.fino=Date.now()+Math.min(30*2**(t.n-5),900)*1000;ls.setItem(TENT,JSON.stringify(t));return aspetta()||(t.n>1&&conf?'PIN sbagliato. Se l\'hai cambiato su un altro dispositivo, qui vale il vecchio ancora per questa volta.':'PIN sbagliato.');}
   async function provaPin(v){const a=aspetta();if(a)return a;const k=await apriCon(v,conf.pin);if(!k)return sbagliato();ls.removeItem(TENT);return k;}
   const facile=v=>/^(\d)\1+$/.test(v)||'01234567890'.includes(v)||'09876543210'.includes(v)||/^(\d\d)\1\1$/.test(v)||/^(\d\d\d)\1$/.test(v);
   function nuovoPin(tit,indietro){return new Promise(ok=>{const uno=()=>schermo({tit,txt:'Scegli 6 cifre che non usi già altrove.',campo:'pin',az:[indietro&&[indietro,()=>ok(null)]],vai:v=>facile(v)?'Troppo facile da indovinare: scegline un altro.':void due(v)});
     const due=p=>schermo({tit:'Ripeti il PIN',campo:'pin',az:[['Ricomincia',uno]],vai:v=>v===p?void ok(p):'I due PIN sono diversi. Riprova.'});uno();});}
   const ALF='23456789ABCDEFGHJKLMNPQRSTUVWXYZ',nuovoCodice=()=>[...rnd(20)].map(x=>ALF[x&31]).join(''),mostra=c=>c.match(/.{4}/g).join('-');
   const pulisci=s=>s.toUpperCase().replace(/[^A-Z0-9]/g,'');
-  function vediCodice(c){return new Promise(ok=>schermo({tit:'Codice di recupero',txt:'Se dimentichi il PIN, questo codice ti fa rientrare senza perdere niente. Salvalo adesso, per esempio nell\'app Password o su un foglio: vale solo per questo dispositivo e non te lo mostro più.',cod:mostra(c),
+  function vediCodice(c){return new Promise(ok=>schermo({tit:'Codice di recupero',txt:'Se dimentichi il PIN, questo codice ti fa rientrare senza perdere niente. Salvalo adesso, per esempio nell\'app Password o su un foglio: vale su tutti i tuoi dispositivi e non te lo mostro più.',cod:mostra(c),
     az:[['Copia il codice',async b=>{try{await navigator.clipboard.writeText('Le mie spese, codice di recupero: '+mostra(c));b.textContent='Copiato ✓';}catch(e){errore('Non riesco a copiarlo: scrivilo a mano.');}}],['L\'ho salvato',()=>ok(),'b']]}));}
   function chiediVolto(){return new Promise(ok=>{provvisoria=null;schermo({tit:'Vuoi entrare anche con '+VOLTO+'?',txt:'Così il PIN ti serve solo di riserva.',az:[['Attiva',async b=>{b.disabled=true;$('blno').textContent='';let r;try{r=await attivaVolto();}catch(e){r='errore';}b.disabled=false;
       if(r==='ok')return ok(true);if(r==='ancora'){b.textContent='Conferma';$('bltxt').textContent='Ci siamo quasi: tocca Conferma per finire.';return;}
       if(r==='no'){$('blaz').lastChild.textContent='Continua con il PIN';if(altroMac){b.textContent='Riprova';errore('Il browser ha salvato Touch ID nel suo profilo, dove non può proteggere i dati. Deve usare il Portachiavi iCloud: nelle impostazioni delle password del browser attiva le passkey sui dispositivi Apple, poi riprova.');}
         else{b.remove();errore('Questo browser non permette di usarlo in modo sicuro: qui si entra con il PIN.');}return;}
       errore('Non è andata a buon fine. Riprova, oppure continua con il solo PIN.');},'b'],['Solo PIN',()=>ok(false)]]});});}
-  async function imposta(rinuncia){const p=await nuovoPin('Crea il tuo PIN',rinuncia);if(!p)return false;const c=nuovoCodice();await vediCodice(c);
+  async function imposta(rinuncia){let x=null,sost=null;if(get('spese_gh_v1')){schermo({tit:'Un attimo…'});
+      try{x=await remoto();}catch(e){await new Promise(ok=>schermo({tit:'Non riesco a collegarmi',txt:'Mi serve internet per controllare se hai già un PIN sugli altri dispositivi.',az:[['Va bene',ok,'b']]}));return false;}}
+    if(x&&x.dati){const m=await chiediComune(x.dati,rinuncia,{tit:'Crea un PIN nuovo',txt:'crea un PIN nuovo: gli altri dispositivi ti chiederanno di usarlo.'});if(!m)return false;
+      if(m!=='nuovo'){schermo({tit:'Proteggo i tuoi dati…'});await accendi({v:1,pin:x.dati.pin,codice:x.dati.codice},m);await vediVolto;if(haVolto)await chiediVolto();return true;}
+      sost=x.sha;}
+    const p=await nuovoPin('Crea il tuo PIN',rinuncia);if(!p)return false;const c=nuovoCodice();await vediCodice(c);
     schermo({tit:'Proteggo i tuoi dati…'});const raw=rnd(32);await accendi({v:1,pin:await chiudiCon(p,raw),codice:await chiudiCon(c,raw)},raw);
+    if(sost)await pubblica(sost).catch(()=>{});else comune(true);
     await vediVolto;if(haVolto)await chiediVolto();return true;}
   async function conVolto(auto){try{const s=await leggiVolto(deb(conf.volto.id),deb(conf.volto.sale));if(!s)throw 0;await entra(new Uint8Array(await apri(await daVolto(s),conf.volto)));}
     catch(e){if(!auto&&!(e&&e.name==='AbortError')&&!partita)errore('Non ti ho riconosciuto. Riprova o usa il PIN.');}}
   async function entra(raw){if(partita)return;if(annulla)annulla.abort();ls.removeItem(TENT);try{if(!attiva)await carica(raw);}catch(e){errore('Non riesco a leggere i dati salvati qui. Chiudi e riapri; se succede ancora, scrivi a Claude.');throw e;}parti();}
-  function porta(){schermo({tit:'Le mie spese',txt:conf.volto?'Entra con '+VOLTO+' o con il PIN.':'Scrivi il PIN per entrare.',campo:'pin',vai:async v=>{const k=await provaPin(v);if(typeof k==='string')return k;await entra(k);},
+  function porta(){schermo({tit:'Le mie spese',txt:conf.volto?'Entra con '+VOLTO+' o con il PIN.':'Scrivi il PIN per entrare.',campo:'pin',vai:async v=>{const m=await provaPin(v);if(typeof m==='string')return m;await entra(await daMaestra(m));},
       az:[conf.volto&&['Usa '+VOLTO,()=>conVolto(false),'b'],['PIN dimenticato?',dimenticato,'testo']]});
     const a=aspetta();if(a)$('blno').textContent=a;if(conf.volto){$('blin').blur();const via=()=>{if(document.hidden)return;document.removeEventListener('visibilitychange',via);conVolto(true);};if(document.hidden)document.addEventListener('visibilitychange',via);else via();}}
-  function dimenticato(){if(annulla)annulla.abort();schermo({tit:'PIN dimenticato',txt:'Scrivi il codice di recupero che hai salvato quando hai creato il PIN su questo dispositivo.',campo:'testo',vai:async v=>{const k=await apriCon(pulisci(v),conf.codice);if(!k)return 'Codice non valido. Controlla di averlo copiato tutto.';
-        await carica(k);const p=await nuovoPin('Scegli un nuovo PIN');schermo({tit:'Un attimo…'});conf.pin=await chiudiCon(p,k);salvaConf();await entra(k);},
+  function dimenticato(){if(annulla)annulla.abort();schermo({tit:'PIN dimenticato',txt:'Scrivi il codice di recupero che hai salvato quando hai creato il PIN.',campo:'testo',vai:async v=>{const m=await apriCon(pulisci(v),conf.codice);if(!m)return 'Codice non valido. Controlla di averlo copiato tutto.';
+        const k=await daMaestra(m);await carica(k);const p=await nuovoPin('Scegli un nuovo PIN');schermo({tit:'Un attimo…'});conf.pin=await chiudiCon(p,m);salvaConf();await entra(k);},
       az:[['Continua',()=>$('blform').requestSubmit(),'b'],['Indietro',porta],['Non ho neanche il codice',azzera,'testo']]});}
   function azzera(){schermo({tit:'Ricominciare su questo dispositivo?',txt:(ls.getItem(DASYNC)?'Attenzione: qui ci sono modifiche non ancora arrivate su GitHub, che andrebbero perse. Se puoi, cerca prima il codice di recupero. ':'')+'I dati vengono tolti solo da questo dispositivo. Quelli già sincronizzati restano su GitHub e tornano quando ricolleghi la sincronizzazione con un codice di accesso.',
       az:[['Indietro',dimenticato,'b'],['Togli i dati da qui',b=>{if(!b.dataset.si){b.dataset.si=1;b.textContent='Tocca ancora per confermare';return;}chiudendo=true;Object.keys(ls).filter(k=>/^(spese_|eb_)/.test(k)&&k!=='spese_tema').forEach(k=>ls.removeItem(k));location.reload();},'g neg']]});}
@@ -1314,26 +1348,26 @@ const Cassa=(()=>{
   window.addEventListener('storage',e=>{if(e.key===LK&&ls.getItem(LK)!==grezzo&&partita)ricarica();});
   // --- impostazioni
   const avviso=t=>{if(typeof msg==='function')msg(t);};
-  function conferma(){return new Promise(ok=>schermo({tit:'Conferma con il PIN',campo:'pin',az:[['Annulla',()=>ok(null)]],vai:async v=>{const k=await provaPin(v);if(typeof k==='string')return k;ok(k);}}));}
-  function stato(){const e=$('blstat');if(!e)return;e.textContent=!sub?'Questo browser non permette di proteggere i dati.':!attiva?'Spento: chi apre l\'app su questo dispositivo vede tutto.':`Attivo su questo dispositivo: ${conf.volto?VOLTO+', con il PIN di riserva':'PIN'}. Si richiude dopo 2 minuti fuori dall'app o 10 minuti senza usarla.`;
-    const az=!sub?[]:!attiva?[['Attiva',async()=>{if(await imposta('Annulla'))avviso('Blocco attivo su questo dispositivo.');}, 'b']]:[['Blocca adesso',ricarica,'b'],
-      ['Cambia PIN',async()=>{if(!await conferma())return;const p=await nuovoPin('Scegli un nuovo PIN','Annulla');if(!p)return;schermo({tit:'Un attimo…'});conf.pin=await chiudiCon(p,chiave);salvaConf();avviso('PIN cambiato.');}],
+  function conferma(){return new Promise(ok=>schermo({tit:'Conferma con il PIN',campo:'pin',az:[conf.volto&&['Usa '+VOLTO,async()=>{try{const s=await leggiVolto(deb(conf.volto.id),deb(conf.volto.sale));await apri(await daVolto(s),conf.volto);ok(true);}catch(e){errore('Non ti ho riconosciuto. Riprova o usa il PIN.');}}],['Annulla',()=>ok(null)]],vai:async v=>{const k=await provaPin(v);if(typeof k==='string')return k;ok(k);}}));}
+  function stato(){const e=$('blstat');if(!e)return;e.textContent=!sub?'Questo browser non permette di proteggere i dati.':!attiva?'Spento: chi apre l\'app su questo dispositivo vede tutto.':`Attivo su questo dispositivo: ${conf.volto?VOLTO+', con il PIN di riserva':'PIN'}. Il PIN è ${altro?'diverso da quello degli altri dispositivi':'lo stesso su tutti i tuoi dispositivi'}. Si richiude dopo 2 minuti fuori dall'app o 10 minuti senza usarla.`;
+    const az=!sub?[]:!attiva?[['Attiva',async()=>{if(await imposta('Annulla'))avviso('Blocco attivo su questo dispositivo.');}, 'b']]:[altro?['Usa un solo PIN',unisci,'b']:null,['Blocca adesso',ricarica,altro?'g':'b'],
+      ['Cambia PIN',async()=>{if(!await conferma())return;const p=await nuovoPin('Scegli un nuovo PIN','Annulla');if(!p)return;schermo({tit:'Un attimo…'});conf.pin=await chiudiCon(p,maestra);salvaConf();comune(true);avviso('PIN cambiato. Sugli altri dispositivi vale dopo la prossima apertura.');}],
       conf.volto?['Togli '+VOLTO,async()=>{scorda(conf.volto.id);delete conf.volto;salvaConf();avviso('Ora si entra solo con il PIN.');}]:haVolto&&['Attiva '+VOLTO,async()=>{if(await conferma()&&await chiediVolto())avviso(VOLTO+' attivo.');}],
-      ['Nuovo codice di recupero',async()=>{if(!await conferma())return;const c=nuovoCodice();await vediCodice(c);schermo({tit:'Un attimo…'});conf.codice=await chiudiCon(c,chiave);salvaConf();avviso('Codice nuovo salvato: quello vecchio non vale più.');}],
+      ['Nuovo codice di recupero',async()=>{if(!await conferma())return;const c=nuovoCodice();await vediCodice(c);schermo({tit:'Un attimo…'});conf.codice=await chiudiCon(c,maestra);salvaConf();comune(true);avviso('Codice nuovo salvato: quello vecchio non vale più.');}],
       ['Disattiva',async()=>{if(!await conferma())return;if(conf.volto)scorda(conf.volto.id);await spegni();avviso('Blocco disattivato su questo dispositivo.');}]];
     $('blset').replaceChildren(...az.filter(Boolean).map(([t,f,cl])=>{const b=document.createElement('button');b.className=cl||'g';b.textContent=t;b.onclick=async()=>{try{await f();}catch(e){avviso('Non è andata a buon fine, riprova.');}if(!chiudendo)parti();};return b;}));}
   vediVolto.then(()=>{if(partita)stato();});
   // aggiornamenti: cerca la versione nuova anche quando l'app torna in primo piano senza ripartire (su iPhone succede quasi sempre)
   if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){const sw=navigator.serviceWorker,prima=!!sw.controller,nato=Date.now();let nuova=false;
-    const cerca=()=>sw.getRegistration().then(g=>g&&g.update()).catch(()=>{}),libera=()=>!document.querySelector('dialog[open]')&&!/^(INPUT|SELECT)$/.test((document.activeElement||{}).tagName||'');
+    const cerca=()=>sw.getRegistration().then(g=>g&&g.update()).catch(()=>{});
     sw.register('sw.js').then(cerca).catch(()=>{});
     sw.addEventListener('controllerchange',()=>{if(!prima)return;nuova=true;if(partita&&libera()&&(document.hidden||Date.now()-nato<15000||Date.now()-tornata<15000))ricarica();});
     document.addEventListener('visibilitychange',()=>{if(document.hidden){if(nuova&&partita&&libera())ricarica();}else{tornata=Date.now();cerca();}});}
   // toglie le copie dei dati che la vecchia versione lasciava nella memoria offline del browser
   if(window.caches)caches.keys().then(ks=>ks.filter(k=>k.startsWith('spese-')).forEach(async k=>{const c=await caches.open(k);(await c.keys()).forEach(r=>{if(!r.url.startsWith(location.origin+'/'))c.delete(r);});})).catch(()=>{});
   function avvia(){if(conf)return porta();if(!sub||ls.getItem(DOPO))return parti();
-    schermo({tit:'Proteggi le tue spese',txt:'Da oggi puoi chiudere l\'app con un PIN'+' e, se il dispositivo lo permette, con il volto o l\'impronta. Si imposta una volta su ogni dispositivo.',az:[['Imposta il blocco',()=>imposta('Indietro').then(ok=>ok?parti():avvia()).catch(()=>{avvia();errore('Non è andata a buon fine. I tuoi dati sono intatti: riprova.');}),'b'],['Non ora',()=>{ls.setItem(DOPO,'1');parti();},'testo']]});}
-  return {get,set,del,avvia,daSync:()=>ls.setItem(DASYNC,'1'),sincronizzato:()=>ls.removeItem(DASYNC)};
+    schermo({tit:'Proteggi le tue spese',txt:'Da oggi puoi chiudere l\'app con un PIN'+' e, se il dispositivo lo permette, con il volto o l\'impronta. Il PIN è lo stesso su tutti i tuoi dispositivi.',az:[['Imposta il blocco',()=>imposta('Indietro').then(ok=>ok?parti():avvia()).catch(()=>{avvia();errore('Non è andata a buon fine. I tuoi dati sono intatti: riprova.');}),'b'],['Non ora',()=>{ls.setItem(DOPO,'1');parti();},'testo']]});}
+  return {get,set,del,avvia,comune:()=>comune(),daSync:()=>ls.setItem(DASYNC,'1'),sincronizzato:()=>ls.removeItem(DASYNC)};
 })();
 Cassa.avvia();
 </script>
