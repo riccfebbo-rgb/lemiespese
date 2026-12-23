@@ -231,7 +231,7 @@ main section.entra>*{animation:rise .45s var(--ease) both}main section.entra>:nt
     <p style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><b>Conta i movimenti dal</b> <input type="date" id="inizio" aria-label="Conta i movimenti dal"> <span class="muted">quelli precedenti vengono ignorati</span></p>
     <div class="azioni"><button class="g" id="bk">Scarica backup</button><label class="g">Ripristina backup<input type="file" id="rs" accept=".json" hidden></label><button class="g" id="csv">Esporta movimenti (Excel/CSV)</button><button class="g" id="ics">Promemoria per il calendario</button></div>
     <h3>Cancellare</h3><div class="azioni"><button class="g" id="reset">Ricomincia da zero</button><button class="g" id="svuota">Svuota tutto prima di oggi</button><button class="g" id="wipe">Cancella tutti i movimenti</button></div></details>
-  <p class="muted" style="text-align:center;margin:0">Versione 71</p>
+  <p class="muted" style="text-align:center;margin:0">Versione 72</p>
 </section>
 </div>
 </main>
@@ -569,7 +569,10 @@ function mergeState(a,b){if(!a||!a.mov)return b;if(!b||!b.mov)return a;
   // impostazioni: campo per campo. Un valore vuoto (es. dispositivo appena collegato) non cancella quello dell'altro.
   {const vuoto=v=>v==null||v===''||(Array.isArray(v)&&!v.length)||(typeof v==='object'&&!Array.isArray(v)&&!Object.keys(v).length);
    const cn=nw.cfg||{},co=od.cfg||{};R.cfg={};for(const k of new Set([...Object.keys(co),...Object.keys(cn)]))R.cfg[k]=vuoto(cn[k])?co[k]:cn[k];
-   R.cfg.carte={...(co.carte||{}),...(cn.carte||{})};}
+   R.cfg.carte={...(co.carte||{}),...(cn.carte||{})};
+   // carte tolte (data > 0) o rimesse (data < 0): vale la scelta più recente, così una carta tolta non torna da un altro dispositivo
+   const t={...(co.carteTolte||{})};for(const [k,v] of Object.entries(cn.carteTolte||{}))if(Math.abs(v)>=Math.abs(t[k]||0))t[k]=v;
+   if(Object.keys(t).length)R.cfg.carteTolte=t;for(const k in t)if(t[k]>0)delete R.cfg.carte[k];}
   R.cfg.regole={...(od.cfg&&od.cfg.regole||{}),...(nw.cfg&&nw.cfg.regole||{})};
   return R;}
 var syncMano=false,syncFatto=false; // il giro si vede solo quando tocchi tu, non negli aggiornamenti in sottofondo
@@ -1141,9 +1144,9 @@ function renderSet(){
 document.getElementById('v-imp').addEventListener('change',e=>{const t=e.target;
   if(t.dataset.card)S.cfg.carte[t.dataset.card]=t.value; if(t.dataset.piano)S.cfg.piano[t.dataset.piano]=+t.value||0; if(t.dataset.bud)S.cfg.cats[+t.dataset.bud][1]=+t.value||0; save();render();});
 document.getElementById('v-imp').addEventListener('click',e=>{const t=e.target;
-  if(t.dataset.rmcard){delete S.cfg.carte[t.dataset.rmcard];save();render();}
+  if(t.dataset.rmcard){delete S.cfg.carte[t.dataset.rmcard];(S.cfg.carteTolte=S.cfg.carteTolte||{})[t.dataset.rmcard]=Date.now();save();render();}
   if(t.dataset.rmb){const [a,m]=t.dataset.rmb.split('-').map(Number);S.buste=S.buste.filter(b=>!(b.anno===a&&b.mese===m));save();render();}});
-document.getElementById('addcard').onclick=()=>{const k=(prompt('Ultime 4 cifre della carta')||'').trim();if(!/^\d{4}$/.test(k))return;S.cfg.carte[k]='Personale';save();render();};
+document.getElementById('addcard').onclick=()=>{const k=(prompt('Ultime 4 cifre della carta')||'').trim();if(!/^\d{4}$/.test(k))return;S.cfg.carte[k]='Personale';if((S.cfg.carteTolte||{})[k])S.cfg.carteTolte[k]=-Date.now();save();render();};
 function dl(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();}
 document.getElementById('bk').onclick=()=>dl(`backup-spese-${new Date().toISOString().slice(0,10)}.json`,JSON.stringify(S),'application/json');
 document.getElementById('rs').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());if(!d.mov)throw 0;S=d;save();render();msg('Backup ripristinato.');}catch(_){msg('File di backup non valido.');}};
