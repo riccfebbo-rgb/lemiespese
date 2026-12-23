@@ -1098,13 +1098,15 @@ document.getElementById('cmode').addEventListener('click',e=>{const b=e.target.c
 function cNomi(){const an=cMode==='spesa'&&el('cca').value===AN,n=el('cchi').value.trim(),v=n?restaDi(n):0;el('cperw').classList.toggle('hide',!an);el('cper').required=an;el('cchi').required=cMode!=='spesa'&&eur(el('crimb').value)>0;
   const no=cMode==='spesa'?'':noRimborso(nomeGiusto(n),eur(el('crimb').value));el('cno').textContent=no&&no+' Se è un regalo, o un anticipo di prima del '+INIZIO().split('-').reverse().join('/')+', scrivi la cifra in "Regalo o altro".';
   const ec=no||cMode==='spesa'||!n?0:eccesso(n,eur(el('crimb').value));el('cdeve').textContent=v>0.005?`Deve ancora ridarti ${fmt(v)}.`+(ec>0.005&&eur(el('crimb').value)?` I ${fmt(ec)} in più contano come regalo.`:''):'';document.querySelectorAll('.nomi').forEach(d=>d.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',chiave(b.textContent)===chiave(el(d.dataset.per).value))));}
+// Invio in un campo vale Salva: da solo il browser premerebbe il primo pulsante (Annulla o Elimina)
+document.querySelectorAll('dialog form').forEach(f=>f.addEventListener('keydown',e=>{if(e.key!=='Enter'||e.isComposing||!/^(INPUT|SELECT)$/.test(e.target.tagName))return;e.preventDefault();if(!e.repeat&&f.closest('dialog').open)f.requestSubmit(f.querySelector('button[value=ok]'));}));
 el('cashf').addEventListener('submit',e=>{if(e.submitter?.value==='ok'&&el('cno').textContent){e.preventDefault();el('crimb').focus();}});
 el('dlg').addEventListener('input',cNomi);el('dlg').addEventListener('change',cNomi);
 document.querySelectorAll('.nomi').forEach(d=>d.onclick=e=>{const b=e.target.closest('button');if(b){el(d.dataset.per).value=b.textContent;cNomi();}});
 function openCash(mode,pre,chi){const n=new Date();document.getElementById('cd').value=n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0')+'-'+String(n.getDate()).padStart(2,'0');
   ['cde','cim','cper','cchi','crimb','creg'].forEach(id=>document.getElementById(id).value='');if(pre)document.getElementById('creg').value=String(pre).replace('.',',');
   document.getElementById('cca').innerHTML=catOptions('Altro');document.querySelectorAll('.nomi').forEach(d=>d.innerHTML=nomiNoti().slice(0,8).map(n=>`<button type="button">${esc(n)}</button>`).join(''));
-  if(chi){el('cchi').value=chi;el('crimb').value=restaDi(chi).toFixed(2).replace('.',',');}setCMode(mode||'spesa');document.getElementById('dlg').showModal();}
+  if(chi){el('cchi').value=chi;el('crimb').value=restaDi(chi).toFixed(2).replace('.',',');}setCMode(mode||'spesa');el('dlg').returnValue='';el('dlg').showModal();}
 const eur=v=>{v=String(v||'').replace(/[\s€]/g,'');const x=parseFloat(/^\d+\.\d{1,2}$/.test(v)?v:v.replace(/\./g,'').replace(',','.')); // 12.50 vale 12,50
   return x>0?x:0;};
 document.getElementById('dlg').addEventListener('close',()=>{const dl=document.getElementById('dlg');if(dl.returnValue!=='ok')return;const dt=document.getElementById('cd').value;if(!dt)return;const base='man|'+Date.now();
