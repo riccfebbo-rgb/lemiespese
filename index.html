@@ -484,12 +484,6 @@ function livePrice(){try{return JSON.parse(localStorage.getItem(LPKEY))}catch(e)
 async function ghPrezzo(){try{const r=await fetch(ghUrl('/contents/prezzo.json')+'?t='+Date.now(),{headers:ghH('application/vnd.github.raw+json'),cache:'no-store'});if(!r.ok)return false;
   const j=await r.json();if(!(+j.prezzo>0)||!j.data)return false;const old=localStorage.getItem(LPKEY),nw=JSON.stringify({prezzo:+j.prezzo,data:j.data,ora:j.ora||'',fonte:j.fonte||''});
   if(old!==nw){localStorage.setItem(LPKEY,nw);return true;}}catch(e){}return false;}
-// valore di Moneyfarm letto una volta al giorno (file moneyfarm.json nel repository privato: {valore, data, storico:{'aaaa-mm':valore}})
-const MFKEY='spese_moneyfarm_live';
-function mfLive(){try{return JSON.parse(localStorage.getItem(MFKEY))}catch(e){return null}}
-async function ghMoneyfarm(){try{const r=await fetch(ghUrl('/contents/moneyfarm.json')+'?t='+Date.now(),{headers:ghH('application/vnd.github.raw+json'),cache:'no-store'});if(!r.ok)return false;
-  const j=await r.json();if(!(+j.valore>0)||!/^\d{4}-\d\d-\d\d$/.test(j.data||''))return false;const old=localStorage.getItem(MFKEY),nw=JSON.stringify({valore:+j.valore,data:j.data,storico:j.storico||{}});
-  if(old!==nw){localStorage.setItem(MFKEY,nw);return true;}}catch(e){}return false;}
 // riepilogo per l'email mensile (letto da GitHub Actions)
 function riepilogoMesi(){const out={},n=new Date();
   for(let k=0;k<3;k++){const d=new Date(n.getFullYear(),n.getMonth()-k,1),y=d.getFullYear(),i=d.getMonth(),ym=y+'-'+String(i+1).padStart(2,'0');
@@ -529,7 +523,6 @@ async function ghSync(){if(!GH)return;if(localStorage.getItem('eb_pending'))ebIn
     ghLast=new Date();ghErr=null;}
   catch(e){ghErr=e.message||'errore di rete';}
   if(GH&&await ghPrezzo())changed=true;
-  if(GH&&await ghMoneyfarm())changed=true;
   if(GH&&!ghErr&&await ghBanca())changed=true;
   if(GH&&!ghErr&&await ghScade())changed=true;
   if(GH&&!ghErr)ghRiepilogo();
@@ -715,10 +708,7 @@ function invStats(){const inv=S.mov.filter(m=>cls(m).tipo==='Investimento');cons
     else{valore=Math.round(quote*last.prezzo*100)/100;dataValore=last.data;fonte='auto';}}
   if(man!=null&&fonte==='live'&&(c.dataValore||'')>=dataValore){valore=man;dataValore=c.dataValore;fonte='manuale';}
   return {live:fonte==='live'?livePrice():null,inv,versato:versatoE!=null?Math.max(versatoE,versato):versato,valore,dataValore,fonte,quote,last,E};}
-// Moneyfarm: vale il valore letto da solo, finché non ne viene scritto a mano uno dello stesso giorno o più recente
-function altriTutti(){const l=mfLive();let preso=false;return (S.cfg.altriInv||[]).map(a=>{if(!a||preso||!/moneyfarm/i.test(a.nome||''))return a;preso=true;
-  const mano=a.valore!=null&&a.valore!=='';return l&&!(mano&&(a.data||'')>=l.data)?{...a,valore:l.valore,data:l.data,live:true,storico:l.storico}:a;});}
-function altriInv(){return altriTutti().filter(a=>a&&a.valore!=null&&a.valore!=='');}
+function altriInv(){return (S.cfg.altriInv||[]).filter(a=>a&&a.valore!=null&&a.valore!=='');}
 function altriTot(){return sum(altriInv().map(a=>+a.valore));}
 // valore degli ETF a fine mese: quote possedute × prezzo dell'ultimo acquisto fino a quella data; per l'ultimo mese il valore attuale
 function valoreInvAl(me,ultimo){const c=S.cfg.inv||{},I=invStats();
@@ -738,7 +728,7 @@ function patrimonioMese(){ // saldi a fine mese da saldi di partenza
     for(const k of keys){if(isBk(k)){const b=sb[k];let v=+b.importo;if(me<b.data)for(const m of S.mov){if(m.conto===k&&m.data>me&&m.data<=b.data&&!inCasa(m))v-=m.importo;}conti+=v;continue;}
       const s0=sc[k];let v=+s0.importo;for(const m of S.mov){if(m.data<=s0.data||m.data>me)continue;if(k==='salvadanaio'){if(m.conto==='isybank'&&m.desc==='Salvadanaio')v-=m.importo;}else if(m.conto===k&&!(m.carta&&(S.cfg.carte||{})[m.carta]==='Casa'))v+=m.importo;}conti+=v;}
     conti+=Math.max(0,contantiInTasca(me));
-    const etf=valoreInvAl(me,ym===end.slice(0,7)),alt=altriInv().map(a=>+(ym<end.slice(0,7)&&a.storico&&a.storico[ym]||a.valore));
+    const etf=valoreInvAl(me,ym===end.slice(0,7)),alt=altriInv().map(a=>+a.valore);
     out.push({ym,conti,etf,alt,inv:etf+sum(alt)});d=new Date(d.getFullYear(),d.getMonth()+1,1);}
   return out;}
 if(/[?&]azione=contanti/.test(location.search))setTimeout(()=>openCash('spesa'),300);
@@ -1052,11 +1042,11 @@ function renderPat(){const I=invStats(),C=contiOggi(),conti=sum(C.map(c=>c[1])),
   const bm={};I.inv.forEach(m=>{const k=m.data.slice(0,7);bm[k]=(bm[k]||0)-m.importo;});const dt=s=>s.split('-').reverse().join('/');
   el('petf').innerHTML=`<div class="testa"><h2>Investimenti</h2><span class="tot">${fmt(etf+altriTot())}</span></div>${R1('ETF Trade Republic',fmt(etf))+R1('Versato',fmt(I.versato))+(gain!=null?`<div class="r forte"><span>Guadagno</span><span class="${gain<0?'neg':'pos'}">${gain>=0?'+':''}${fmt(gain)}${I.versato?` (${(gain/I.versato*100).toLocaleString('it-IT',{maximumFractionDigits:1})}%)`:''}</span></div>`:'')}`+
     `<details><summary>Quote e acquisti</summary>${R1('Quote possedute',I.quote?I.quote.toLocaleString('it-IT',{maximumFractionDigits:6}):'nessuna')+(I.live?R1('Prezzo di mercato, '+dt(I.live.data)+(I.live.ora?' '+esc(I.live.ora):''),fmt(I.live.prezzo)):I.last?R1('Prezzo dell\'ultimo acquisto, '+dt(I.last.data),fmt(I.last.prezzo)):'')}${I.E.slice().reverse().map(e=>R1(`${dt(e.data)}, ${e.quote.toLocaleString('it-IT',{maximumFractionDigits:6})} quote a ${fmt(e.prezzo)}`,fmt(e.importo))).join('')}${Object.keys(bm).length?`<h3 class="et" style="margin:14px 0 6px">Versamenti per mese</h3>`+Object.keys(bm).sort().reverse().map(k=>R1(Cap(meseNome(k))+' '+k.slice(0,4),fmt(bm[k]))).join(''):''}</details>`+
-    altriTutti().map((a,j)=>`<button class="r" data-alt="${j}"><span>${esc(a.nome||'Altro')} <small class="muted">${a.data?(a.live?'aggiornato da solo il ':'aggiornato il ')+dt(a.data):'da aggiornare'}</small></span><span>${a.valore!=null&&a.valore!==''?fmt(+a.valore):'Scrivi il valore'}</span></button>`).join('')+'<button class="link" id="addaltro">+ Aggiungi investimento</button>';}
+    (S.cfg.altriInv||[]).map((a,j)=>`<button class="r" data-alt="${j}"><span>${esc(a.nome||'Altro')} <small class="muted">${a.data?'aggiornato il '+dt(a.data):'da aggiornare'}</small></span><span>${a.valore!=null&&a.valore!==''?fmt(+a.valore):'Scrivi il valore'}</span></button>`).join('')+'<button class="link" id="addaltro">+ Aggiungi investimento</button>';}
 el('v-pat').addEventListener('click',e=>{const p=e.target.closest('[data-p]'),a=e.target.closest('[data-alt]');
   if(p){pSel=+p.dataset.p;renderPat();}
   if(e.target.id==='addaltro'){const nome=(S.cfg.altriInv||[]).length?'Altro investimento':'Moneyfarm';chiedi('Nuovo investimento','Come si chiama',nome,nm=>{if(!nm.trim())return;S.cfg.altriInv=S.cfg.altriInv||[];S.cfg.altriInv.push({id:'alt|'+Date.now(),nome:nm.trim(),valore:null,data:null});save();renderPat();},null,true);}
-  if(a){const j=+a.dataset.alt,x=altriTutti()[j];chiedi(x.nome||'Investimento','Valore di oggi (€)',x.valore??'',t=>{const v=pnum(t),x=(S.cfg.altriInv||[])[j];if(!x)return;if(!(v>=0))return msg('Scrivi una cifra valida.');x.valore=v;x.data=iso(new Date());save();renderPat();},()=>{S.cfg.altriInv.splice(j,1);save();renderPat();});}});
+  if(a){const j=+a.dataset.alt,x=S.cfg.altriInv[j];chiedi(x.nome||'Investimento','Valore di oggi (€)',x.valore??'',t=>{const v=pnum(t),x=(S.cfg.altriInv||[])[j];if(!x)return;if(!(v>=0))return msg('Scrivi una cifra valida.');x.valore=v;x.data=iso(new Date());save();renderPat();},()=>{S.cfg.altriInv.splice(j,1);save();renderPat();});}});
 // finestra con un solo campo
 let chiediOk=null,chiediDel=null;
 function chiedi(tit,lab,val,ok,del,testo){el('atit').textContent=tit;el('alab').textContent=lab;const i=el('aval');i.inputMode=testo?'text':'decimal';i.placeholder=testo?'':'0,00';i.value=typeof val==='number'?String(val).replace('.',','):val;chiediOk=ok;chiediDel=del;el('adel').classList.toggle('hide',!del);el('adlg').returnValue='';el('adlg').showModal();i.select();}
