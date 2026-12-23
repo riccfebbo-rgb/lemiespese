@@ -551,6 +551,10 @@ function mergeState(a,b){if(!a||!a.mov)return b;if(!b||!b.mov)return a;
   R.mov=un(nw.mov,od.mov,e=>e.id).filter(e=>!del.has(e.id)).sort((p,q)=>p.data<q.data?-1:1);
   R.buste=un(nw.buste,od.buste,e=>e.anno+'-'+e.mese).filter(e=>!del.has('busta|'+e.anno+'-'+e.mese));
   R.etf=un(nw.etf,od.etf,e=>e.id).filter(e=>!del.has(e.id));
+  // impostazioni: campo per campo. Un valore vuoto (es. dispositivo appena collegato) non cancella quello dell'altro.
+  {const vuoto=v=>v==null||v===''||(Array.isArray(v)&&!v.length)||(typeof v==='object'&&!Array.isArray(v)&&!Object.keys(v).length);
+   const cn=nw.cfg||{},co=od.cfg||{};R.cfg={};for(const k of new Set([...Object.keys(co),...Object.keys(cn)]))R.cfg[k]=vuoto(cn[k])?co[k]:cn[k];
+   R.cfg.carte={...(co.carte||{}),...(cn.carte||{})};}
   R.cfg.regole={...(od.cfg&&od.cfg.regole||{}),...(nw.cfg&&nw.cfg.regole||{})};
   return R;}
 async function syncOra(){if(!GH||ghErr&&!GH){go('imp');return;}if(ghBusy)return;localStorage.removeItem('spese_banca_avvio2');bancaEsito=null;await ghSync();syncPill();await new Promise(r=>setTimeout(r,800));msg(ghErr?'Sincronizzazione non riuscita: '+ghErr:'Sincronizzato ✓'+(bancaEsito==null?'':bancaEsito===204?' · banca: aggiornamento richiesto':bancaEsito===403?' · banca: manca il permesso Actions sul codice':' · banca: errore '+bancaEsito));}
