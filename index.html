@@ -231,7 +231,7 @@ main section.entra>*{animation:rise .45s var(--ease) both}main section.entra>:nt
     <p style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><b>Conta i movimenti dal</b> <input type="date" id="inizio" aria-label="Conta i movimenti dal"> <span class="muted">quelli precedenti vengono ignorati</span></p>
     <div class="azioni"><button class="g" id="bk">Scarica backup</button><label class="g">Ripristina backup<input type="file" id="rs" accept=".json" hidden></label><button class="g" id="csv">Esporta movimenti (Excel/CSV)</button><button class="g" id="ics">Promemoria per il calendario</button></div>
     <h3>Cancellare</h3><div class="azioni"><button class="g" id="reset">Ricomincia da zero</button><button class="g" id="svuota">Svuota tutto prima di oggi</button><button class="g" id="wipe">Cancella tutti i movimenti</button></div></details>
-  <p class="muted" style="text-align:center;margin:0">Versione 1.1.0</p>
+  <p class="muted" style="text-align:center;margin:0">Versione 1.1.1</p>
 </section>
 </div>
 </main>
@@ -471,7 +471,7 @@ let S=load();
 const INIZIO=()=>S.cfg.inizio||'2026-12-19';
 // isybank registra i pagamenti con la carta anche giorni dopo: vale il giorno scritto nella causale
 function giornoVero(m){const x=m.fonte==='banca'&&/EFFETTUATO IL (\d\d)\/(\d\d)\/(\d{4})/i.exec(m.rif||'');if(x){const d=x[3]+'-'+x[2]+'-'+x[1];if(d<m.data&&Date.parse(m.data)-Date.parse(d)<=15*864e5)m.data=d;}return m;}
-function cutOld(){const d=INIZIO(),n=S.mov.length;S.mov.forEach(giornoVero);S.mov.sort((a,b)=>a.data<b.data?-1:a.data>b.data?1:0);S.mov=S.mov.filter(m=>m.data>=d);return n-S.mov.length;}
+function cutOld(){const d=INIZIO(),n=S.mov.length;S.mov.forEach(giornoVero);S.mov.sort((a,b)=>a.data<b.data?-1:a.data>b.data?1:0);S.mov=S.mov.filter(m=>m.data>=d&&m.importo);return n-S.mov.length;} // gli addebiti da 0 € sono verifiche della carta, non spese
 cutOld();
 setTimeout(()=>{const el=document.getElementById('inizio');if(!el)return;el.value=INIZIO();el.addEventListener('change',()=>{if(!el.value)return;S.cfg.inizio=el.value;const n=cutOld();save();render();msg(n?`Tolti ${n} movimenti precedenti al ${el.value.split('-').reverse().join('/')}.`:'Data salvata.');});});
 function load(){try{const s=JSON.parse(Cassa.get(KEY));if(s&&s.mov)return s;}catch(e){}return JSON.parse(JSON.stringify(DEFAULT_DATA));}
@@ -519,7 +519,7 @@ async function ghBanca(){try{const r=await fetch(ghUrl('/contents/banca/moviment
   {const F=new Map((j.movimenti||[]).map(m=>[m.id,m]));S.mov=S.mov.filter(x=>{if(x.fonte!=='banca')return true;const f=F.get(x.id);
     if(!f)return !x.sospeso; // un movimento in sospeso sparito dalla banca è stato annullato
     if(x.sospeso||f.sospeso){x.importo=f.importo;x.data=f.data;x.desc=f.desc;if(f.sospeso)x.sospeso=true;else delete x.sospeso;}return true;});}
-  for(const m of j.movimenti||[]){if(!m.data||m.data<d0||ids.has(m.id)||del.has(m.id))continue;
+  for(const m of j.movimenti||[]){if(!m.data||!m.importo||m.data<d0||ids.has(m.id)||del.has(m.id))continue;
     if(S.mov.some(x=>x.fonte!=='banca'&&!x.manuale&&isDupe(m,x)))continue;
     S.mov.push(m);ids.add(m.id);n++;}
   if(n){S.mov.sort((a,b)=>a.data<b.data?-1:1);}save();localStorage.setItem('spese_banca_etag',bancaEtag);if(n)msg(n===1?'1 movimento nuovo dalla banca.':n+' movimenti nuovi dalla banca.');return true;}catch(e){return false;}}
@@ -563,7 +563,7 @@ function mergeState(a,b){if(!a||!a.mov)return b;if(!b||!b.mov)return a;
   const nw=(a.modificato||'')>=(b.modificato||'')?a:b,od=nw===a?b:a,R=JSON.parse(JSON.stringify(nw));
   const del=new Set([...(a.eliminati||[]),...(b.eliminati||[])]);R.eliminati=[...del];
   const un=(x,y,k)=>{const m=new Map();(y||[]).forEach(e=>m.set(k(e),e));(x||[]).forEach(e=>m.set(k(e),e));return [...m.values()];};
-  R.mov=un(nw.mov,od.mov,e=>e.id).filter(e=>!del.has(e.id)).sort((p,q)=>p.data<q.data?-1:1);
+  R.mov=un(nw.mov,od.mov,e=>e.id).filter(e=>e.importo&&!del.has(e.id)).sort((p,q)=>p.data<q.data?-1:1);
   R.buste=un(nw.buste,od.buste,e=>e.anno+'-'+e.mese).filter(e=>!del.has('busta|'+e.anno+'-'+e.mese));
   R.etf=un(nw.etf,od.etf,e=>e.id).filter(e=>!del.has(e.id));
   // impostazioni: campo per campo. Un valore vuoto (es. dispositivo appena collegato) non cancella quello dell'altro.
