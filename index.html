@@ -121,7 +121,7 @@ html.coperto body>*{visibility:hidden!important}html.coperto dialog::backdrop{ba
 #blno{margin:12px 0 0;min-height:21px;font-size:14px}#blaz{display:flex;flex-direction:column;gap:10px;width:100%;margin-top:10px}#blaz button{width:100%;min-height:50px}#blaz .testo{border:0;background:none;color:var(--ink2);font-size:14.5px;min-height:44px}
 @keyframes scossa{25%{transform:translateX(-7px)}50%{transform:translateX(6px)}75%{transform:translateX(-3px)}}@media(prefers-reduced-motion:no-preference){.scossa #blin,.scossa #blno{animation:scossa .28s}}
 dialog{border:0;border-radius:28px;background:var(--card);color:var(--ink);padding:24px 20px;width:min(460px,94vw);max-height:88dvh;overflow:auto;box-shadow:var(--shl)}
-#mno,#cno{margin:8px 0 0;font-size:13.5px;line-height:1.4}#mno:empty,#cno:empty{display:none}.nomi{margin-top:10px}.nomi:empty{display:none}.nuovo{display:flex;gap:8px;margin-top:10px}.nuovo input{flex:1;min-width:0;min-height:48px}button.r .chi{display:block;margin-top:2px;font-size:13px;color:var(--ink2);font-weight:400}
+#mno,#cno{margin:8px 0 0;font-size:13.5px;line-height:1.4}#mno:empty,#cno:empty{display:none}.scelte{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}.nomi{margin-top:10px}.nomi:empty{display:none}.nuovo{display:flex;gap:8px;margin-top:10px}.nuovo input{flex:1;min-width:0;min-height:48px}button.r .chi{display:block;margin-top:2px;font-size:13px;color:var(--ink2);font-weight:400}
 .pers{border-top:1px solid var(--line2)}.pers summary{display:flex;justify-content:space-between;gap:12px;align-items:center;min-height:52px;cursor:pointer;list-style:none}.pers summary::-webkit-details-marker{display:none}.pers summary>span{flex:1;min-width:0;color:var(--ink)}.pers summary>b{color:var(--ink)}.pers summary small{display:block;font-size:13px;color:var(--ink2);font-weight:400}.pers .az{margin:4px 0 14px}
 dialog::backdrop{background:var(--scrim)}dialog[open]{animation:rise .28s var(--ease)}
 dialog h2{margin:0;font-size:22px;font-weight:640;letter-spacing:-.03em}dialog h3{margin:18px 0 8px;font-size:14px;font-weight:560;color:var(--ink2)}
@@ -231,7 +231,7 @@ main section.entra>*{animation:rise .45s var(--ease) both}main section.entra>:nt
     <p style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><b>Conta i movimenti dal</b> <input type="date" id="inizio" aria-label="Conta i movimenti dal"> <span class="muted">quelli precedenti vengono ignorati</span></p>
     <div class="azioni"><button class="g" id="bk">Scarica backup</button><label class="g">Ripristina backup<input type="file" id="rs" accept=".json" hidden></label><button class="g" id="csv">Esporta movimenti (Excel/CSV)</button><button class="g" id="ics">Promemoria per il calendario</button></div>
     <h3>Cancellare</h3><div class="azioni"><button class="g" id="reset">Ricomincia da zero</button><button class="g" id="svuota">Svuota tutto prima di oggi</button><button class="g" id="wipe">Cancella tutti i movimenti</button></div></details>
-  <p class="muted" style="text-align:center;margin:0">Versione 1.0.0</p>
+  <p class="muted" style="text-align:center;margin:0">Versione 1.1.0</p>
 </section>
 </div>
 </main>
@@ -574,6 +574,7 @@ function mergeState(a,b){if(!a||!a.mov)return b;if(!b||!b.mov)return a;
    const t={...(co.carteTolte||{})};for(const [k,v] of Object.entries(cn.carteTolte||{}))if(Math.abs(v)>=Math.abs(t[k]||0))t[k]=v;
    if(Object.keys(t).length)R.cfg.carteTolte=t;for(const k in t)if(t[k]>0)delete R.cfg.carte[k];}
   R.cfg.regole={...(od.cfg&&od.cfg.regole||{}),...(nw.cfg&&nw.cfg.regole||{})};
+  {const t={...(od.cfg&&od.cfg.mittenti||{}),...(nw.cfg&&nw.cfg.mittenti||{})};if(Object.keys(t).length)R.cfg.mittenti=t;}
   return R;}
 var syncMano=false,syncFatto=false; // il giro si vede solo quando tocchi tu, non negli aggiornamenti in sottofondo
 async function syncOra(){if(!GH||ghErr&&!GH){go('imp');return;}if(syncMano)return;syncMano=true;syncFatto=false;syncPill();for(let i=0;ghBusy&&i<50;i++)await new Promise(r=>setTimeout(r,200));localStorage.removeItem('spese_banca_avvio2');bancaEsito=null;try{await ghSync();await new Promise(r=>setTimeout(r,800));}finally{syncMano=false;syncFatto=!ghErr;syncPill();setTimeout(()=>{syncFatto=false;syncPill();},1800);}msg(ghErr?'Sincronizzazione non riuscita: '+ghErr:'Sincronizzato ✓'+(bancaEsito==null?'':bancaEsito===204?' · banca: aggiornamento richiesto':bancaEsito===403?' · banca: manca il permesso Actions sul codice':' · banca: errore '+bancaEsito));}
@@ -834,6 +835,28 @@ function fissaRegalo(m){const c=cls(m);if(c.tipo!=='Entrata extra'||c.categoria!
 function noRimborso(n,v,m){if(!n||!(v>0)||debitoSenza(n,m)>0.005)return '';
   const sn=S.mov.filter(x=>{const k=cls(x);return x.importo<0&&k.tipo==='Spesa'&&k.categoria===AN&&!chiDi(x,k);}).pop();
   return `${n} non ti deve niente.`+(sn?` Se è per ${nomeDi(sn)} (${fmt(-sn.importo)}), segna prima il nome su quella spesa.`:'');}
+// ---- bonifici riconosciuti: chi li manda potrebbe ridare un anticipo. L'app lo propone in Home, non lo registra mai da sola.
+// Gli abbinamenti confermati (nome scritto dalla banca -> persona) stanno solo nei dati: S.cfg.mittenti
+const pezzi=t=>parole(t).split(' ').filter(Boolean);
+function mittente(m){const a=/^(?:Pagamento da|Transfer from|Bonifico da)\s+(.+)$/i.exec(m.desc);if(a&&m.conto!=='isybank')return a[1].trim();
+  if(m.conto!=='isybank'||!/bonif/i.test(m.desc+' '+m.rif))return '';if(m.contro)return m.contro.trim();
+  const b=/(?:disposto da|ordinante|mittente|da parte di)\s*:?\s+([a-zà-ù' ]{3,60})/i.exec(m.rif||'');return b?b[1].replace(/\s+(per|causale|a favore|data|importo|iban|cro|trn|note)\b.*$/i,'').trim():'';}
+// "Luca" = "Luca R" = "ROSSI LUCA"; un'iniziale basta solo accanto a un nome intero
+function stessoNome(persona,banca){const P=pezzi(persona),B=pezzi(banca);if(!P.length||!B.length)return false;let interi=0;
+  const ok=P.every(x=>{if(B.some(y=>x===y&&x.length>1||x.length>=4&&y.startsWith(x)||y.length>=4&&x.startsWith(y))){interi++;return true;}return B.some(y=>y.length===1&&x[0]===y||x.length===1&&y[0]===x);});return ok&&interi>0;}
+// parole che la banca non scriverà mai: qui l'app non può indovinare e chiede chi è
+const generico=n=>/^(pap[aà]|babbo|mamma|genitori|nonn[aoi]|zi[aoi]|fratell[oi]|sorell[ae]|cugin[aoie]|suocer[aoi]|cognat[aoie]|amore|ragazz[ao]|fidanzat[ao]|moglie|marito|figli[ao]?|amic[aoi]|colleg[ah][ie]?|famiglia|casa)(?![a-zà-ù])/i.test(n.trim());
+function bonificiDaConfermare(){const D=perPersona().filter(p=>p.n&&p.resta>0.005);if(!D.length)return [];const A=S.cfg.mittenti||{},R=resi(),lim=Date.now()-90*864e5,out=[];
+  for(const m of S.mov){if(!(m.importo>0)||m.manuale||m.sospeso||m.manTipo||m.manCat||m.nonRimborso||R.di.has(m.id)||m.conto==='Revolut cointestato'||Date.parse(m.data)<lim)continue;
+    const c=cls(m);if(!(c.tipo==='Entrata extra'&&!c.categoria||c.tipo==='Giroconto'&&m.conto==='isybank'&&/^Bonifico ricevuto/.test(m.desc)))continue;
+    const da=mittente(m);if(!da||S.cfg.nome&&stessoNome(S.cfg.nome,da))continue;
+    const prima=D.filter(p=>p.mov.some(x=>x.importo<0&&x.data<=m.data)),noto=A[parole(da)];
+    const N=noto?prima.filter(p=>chiave(p.n)===chiave(noto)):prima.filter(p=>stessoNome(p.n,da));
+    if(N.length)out.push({m,da,sicuro:N.length===1,nomi:N});
+    else if(!noto){const G=prima.filter(p=>generico(p.n));if(G.length)out.push({m,da,sicuro:false,nomi:G});}}
+  return out;}
+function confermaBonifico(id,n){const m=S.mov.find(x=>x.id===id);if(!m)return;if(!(debitoSenza(n,m)>0.005)){msg(`${n} non ti deve più niente.`);render();return;}
+  m.manTipo='Entrata extra';m.manCat=AN;m.reso='';S.modificato=new Date().toISOString();segnaChi(m,n);}
 function apriPersone(){const P=perPersona(),pari=P.filter(p=>p.n&&Math.abs(p.resta)<0.005),t=daRiavere();
   el('ptit').textContent=t<-0.005?'Anticipi ricevuti in più':'Anticipi da riavere';el('pquanto').textContent=fmt(Math.abs(t));
   el('plista').innerHTML=P.filter(p=>!pari.includes(p)).map(p=>`<details class="pers"><summary><span><b>${p.n?esc(p.n):'Senza nome'}</b><small>${!p.n?'Tocca e scegli di chi sono':p.resta<0?'soldi ricevuti senza nome':p.reso>0.005?`ridati ${fmt(p.reso)} su ${fmt(p.dato)}`:'non ha ancora ridato niente'}</small></span><b>${fmt(Math.abs(p.resta))}</b></summary>${p.mov.slice().reverse().map(m=>rigaMov(m,true)).join('')}${p.n&&p.resta>0?`<button class="b az" data-reso="${esc(p.n)}">Mi ha dato i contanti</button>`:''}</details>`).join('')+
@@ -920,6 +943,10 @@ function avvisi(){const oggi=new Date(),ld=lastData(),A=[],banca=Object.keys(S.s
   if(tr>100)a(`Trasferte da rimborsare: ${esc(fmt(tr))}`,'Di solito arrivano in busta dopo 1 o 2 mesi.');
   const sn=S.mov.filter(m=>{const c=cls(m);return c.categoria===AN&&(c.tipo==='Spesa'&&m.importo<0||c.tipo==='Entrata extra')&&!chiDi(m,c);});
   if(sn.length){const m=sn[sn.length-1],v=esc(nomeDi(m))+', '+esc(fmt(Math.abs(m.importo)));a(m.importo<0?'Chi deve ridarti questi soldi?':'Chi ti ha ridato questi soldi?',v+(sn.length>1?`. Senza nome in tutto: ${sn.length}`:''),`<button class="b" data-apm="${esc(m.id)}">Segna il nome</button>`);}
+  {const B=bonificiDaConfermare();if(B.length){const {m,da,sicuro,nomi}=B[0],p=nomi[0],g=+m.data.slice(8),quando=`${g===8||g===11?"dell'":'del '}${g} ${meseNome(m.data.slice(0,7))}`,ec=sicuro?eccesso(p.n,m.importo,m):0,altri=B.length>1?` Altri da confermare: ${B.length-1}.`:'';
+    const bt=(t,n,k='b')=>`<button class="${k}" data-bon="${esc(m.id)}" data-chi="${esc(n)}">${esc(t)}</button>`;
+    a(sicuro?`${esc(p.n)} ti ha ridato ${esc(fmt(m.importo))}?`:`Chi ti ha mandato ${esc(fmt(m.importo))}?`,`Bonifico ${quando} da ${esc(da===da.toUpperCase()?da.toLowerCase().replace(/(^|[ '])[a-zà-ù]/g,x=>x.toUpperCase()):da)}. `+(sicuro?`Ti deve ${esc(fmt(p.resta))}.`+(ec>0.005?` I ${esc(fmt(ec))} in più contano come regalo.`:''):'Se è un rimborso, tocca chi è.')+altri,
+      `<div class="scelte">${sicuro?bt('Sì',p.n):nomi.slice(0,4).map(x=>bt(x.n,x.n)).join('')}${bt(sicuro?'No':'Non è un rimborso','','g')}</div>`);}}
   const rate=S.mov.filter(m=>m.data.startsWith(ym)&&cls(m).categoria==="Pagamenti a rate (Klarna, PayPal…)");if(rate.length)a('Acquisti a rate: '+esc(fmt(-sum(rate.map(m=>m.importo)))),(rate.length===1?'1 rata pagata':rate.length+' rate pagate')+' questo mese.');
   return A;}
 function renderMese(){
@@ -961,6 +988,7 @@ document.addEventListener('click',e=>{const t=e.target,x=t.closest('.tx');if(x&&
   const hc=t.closest('[data-hc]');if(hc){FA.modo='mese';FA.ym=ymOggi();FA.aperta=hc.dataset.hc;go('riep');}
   const fc=t.closest('[data-fc]');if(fc){const q=corto(fc.dataset.fc);FM.q=FM.q===q?'':q;el('fq').value=FM.q;renderMov();}
   if(t.closest('[data-vedian]'))apriPersone();
+  const bo=t.closest('[data-bon]');if(bo){if(bo.dataset.chi)confermaBonifico(bo.dataset.bon,bo.dataset.chi);else{const m=S.mov.find(x=>x.id===bo.dataset.bon);if(m){m.nonRimborso=true;save();render();msg('Va bene, resta tra le altre entrate.');}}return;}
   const am=t.closest('[data-apm]');if(am)apriMov(am.dataset.apm);
   const v=t.closest('[data-vai]');if(v)go(v.dataset.vai);
   const b=t.closest('[data-ctfix]');if(b)openCash('ricevuto',+b.dataset.ctfix);
@@ -982,7 +1010,7 @@ function apriMov(id){const m=S.mov.find(x=>x.id===id);if(!m)return;editMov=m.id;
 // acquisti a cui può riferirsi un accredito: prima quello collegato, poi lo stesso negozio, poi la cifra più vicina
 function acquistiPer(m){const R=resi(),rp=R.di.get(m.id),neg=rimborsabile(cls0(m)),v=p=>p===rp?99:somiglia(m,p,neg);
   return S.mov.filter(p=>p===rp||acquisto(p)&&p.data<=m.data&&-p.importo-(R.su.get(p.id)||0)>=m.importo-0.005).map(p=>[p,v(p)]).sort((a,b)=>b[1]-a[1]||b[0].importo-a[0].importo).slice(0,6).map(x=>x[0]);}
-function segnaChi(m,n){n=nomeGiusto(n);if(!n)return;const no=m.importo>0&&cls(m).tipo==='Entrata extra'&&noRimborso(n,m.importo,m);if(no)return bloccato(no);const v=m.manuale&&daContanti(m);m.chi=n;if(v)m.desc=m.desc.replace(v,()=>n);S.modificato=new Date().toISOString();const rg=fissaRegalo(m);el('mdlg').close();save();render();msg(frasePers(n,rg));}
+function segnaChi(m,n){n=nomeGiusto(n);if(!n)return;const no=m.importo>0&&cls(m).tipo==='Entrata extra'&&noRimborso(n,m.importo,m);if(no)return bloccato(no);const v=m.manuale&&daContanti(m);m.chi=n;if(v)m.desc=m.desc.replace(v,()=>n);if(m.importo>0&&!m.manuale){const da=parole(mittente(m));if(da)S.cfg.mittenti={...(S.cfg.mittenti||{}),[da]:n};}S.modificato=new Date().toISOString();const rg=fissaRegalo(m);el('mdlg').close();save();render();msg(frasePers(n,rg));}
 const bloccato=t=>{const p=el('mno');p.textContent=t+' Se non è un rimborso, scegli "Regalo ricevuto" o "Altra entrata".';p.scrollIntoView({block:'nearest'});};
 // solo i contanti scritti a mano: quelli della banca hanno l'importo vero
 function cambiaImporto(){const m=movAperto();if(!m||!m.manuale)return;const v=Math.round(eur(el('mimp').value)*100)/100,c=cls(m),prima=Math.abs(m.importo);
