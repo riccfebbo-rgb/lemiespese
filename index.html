@@ -231,7 +231,7 @@ main section.entra>*{animation:rise .45s var(--ease) both}main section.entra>:nt
     <p style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><b>Conta i movimenti dal</b> <input type="date" id="inizio" aria-label="Conta i movimenti dal"> <span class="muted">quelli precedenti vengono ignorati</span></p>
     <div class="azioni"><button class="g" id="bk">Scarica backup</button><label class="g">Ripristina backup<input type="file" id="rs" accept=".json" hidden></label><button class="g" id="csv">Esporta movimenti (Excel/CSV)</button><button class="g" id="ics">Promemoria per il calendario</button></div>
     <h3>Cancellare</h3><div class="azioni"><button class="g" id="reset">Ricomincia da zero</button><button class="g" id="svuota">Svuota tutto prima di oggi</button><button class="g" id="wipe">Cancella tutti i movimenti</button></div></details>
-  <p class="muted" style="text-align:center;margin:0">Versione 1.1.1</p>
+  <p class="muted" style="text-align:center;margin:0">Versione 1.2.0</p>
 </section>
 </div>
 </main>
@@ -254,6 +254,7 @@ main section.entra>*{animation:rise .45s var(--ease) both}main section.entra>:nt
   <div id="cric" style="display:none">
     <label for="cchi">Da chi</label><input id="cchi" autocomplete="off" placeholder="es. Nonna"><div class="chips nomi" data-per="cchi"></div><p class="muted" id="cdeve" style="margin:8px 0 0;font-size:13px"></p>
     <label for="crimb">Per rimborsarti un anticipo (€)</label><input id="crimb" inputmode="decimal" placeholder="0" aria-describedby="cno"><p class="neg" id="cno" role="alert"></p>
+    <div id="cmanca" class="hide"><p class="muted" id="cmancat" style="margin:10px 0 8px;font-size:13.5px"></p><div class="chips" id="cabb"><button type="button" data-a="">Me li deve ancora</button><button type="button" data-a="1">A carico mio</button></div></div>
     <label for="creg">Regalo o altro (€)</label><input id="creg" inputmode="decimal" placeholder="0">
     <p class="muted" style="margin:8px 0 0;font-size:12px">Puoi dividere la cifra: per esempio 50 di rimborso e 20 di regalo. Quando poi versi i contanti su isybank, il versamento non viene contato di nuovo.</p>
   </div>
@@ -630,7 +631,13 @@ function resi(){if(_re.s===S&&_re.n===S.mov.length&&_re.t===S.modificato)return 
     if(best)lega(m,best);}
   return R;}
 // quanto pesa un movimento nelle spese: l'acquisto al netto dei resi, il reso collegato zero
-function peso(m){const R=resi();return R.di.has(m.id)?0:Math.round((-m.importo-(R.su.get(m.id)||0))*100)/100;}
+function peso(m){const R=resi(),A=abbuoni();if(m.abbuono)return A.get(m.id)||0;return R.di.has(m.id)?0:Math.round((-m.importo-(R.su.get(m.id)||0)-(A.get(m.id)||0))*100)/100;}
+// differenze a carico suo (m.abbuono): la parte di un anticipo che non si fa ridare. Diventa spesa personale e si toglie dall'anticipo, così non conta due volte.
+let _ab={};
+function abbuoni(){if(_ab.s===S&&_ab.n===S.mov.length&&_ab.t===S.modificato)return _ab.m;const M=new Map(),R=resi();_ab={s:S,n:S.mov.length,t:S.modificato,m:M};
+  for(const a of S.mov){if(!a.abbuono)continue;let v=-a.importo;const P=S.mov.filter(p=>{if(p.importo>=0||p.abbuono)return false;const c=cls(p);return c.categoria===AN&&chiave(chiDi(p,c))===chiave(a.chi);}).reverse().sort((x,y)=>(x.data>a.data)-(y.data>a.data)); // prima l'anticipo più recente già fatto
+    for(const p of P){const q=Math.min(v,-p.importo-(R.su.get(p.id)||0)-(M.get(p.id)||0));if(q>0.004){M.set(p.id,(M.get(p.id)||0)+q);M.set(a.id,(M.get(a.id)||0)+q);v-=q;}if(v<0.005)break;}}
+  return M;}
 function cls(m){const p=m.importo>0&&resi().di.get(m.id);return cls0(p||m);}
 function scopo(m){return m.carta?(S.cfg.carte[m.carta]||('Carta '+m.carta)):'Nessuna';}
 function msg(t){const d=document.createElement('div');d.className='msg';d.textContent=t;document.getElementById('msgs').append(d);setTimeout(()=>d.remove(),Math.max(3500,t.length*70));}
@@ -822,15 +829,30 @@ const chiDi=(m,c=cls(m))=>c.categoria===AN&&(c.tipo==='Spesa'||c.tipo==='Entrata
 function nomiNoti(){const N=new Map();for(const m of S.mov){const n=chiDi(m)||daContanti(m);if(n){const k=chiave(n),x=N.get(k)||{n,q:0};x.q++;N.set(k,x);}}return [...N.values()].sort((a,b)=>b.q-a.q).map(x=>x.n);}
 const nomeGiusto=n=>{n=String(n||'').trim().replace(/\s+/g,' ');return n&&(nomiNoti().find(x=>chiave(x)===chiave(n))||Cap(n));};
 // una voce per persona: pagato, ridato, quanto manca; quella con nome vuoto raccoglie gli anticipi ancora senza nome
-function perPersona(){const P=new Map();for(const m of S.mov){const c=cls(m);if(c.categoria!==AN||c.tipo!=='Spesa'&&c.tipo!=='Entrata extra')continue;
-    const n=chiDi(m,c),k=chiave(n),p=P.get(k)||{n,dato:0,reso:0,mov:[]};if(c.tipo==='Spesa')p.dato-=m.importo;else p.reso+=m.importo-regaloDi(m,c);p.mov.push(m);P.set(k,p);}
-  return [...P.values()].map(p=>({...p,resta:p.n?Math.max(0,Math.round((p.dato-p.reso)*100)/100):Math.round((p.dato-p.reso)*100)/100})).sort((a,b)=>!a.n-!b.n||b.resta-a.resta);}
+function perPersona(){const P=new Map();for(const m of S.mov){if(m.abbuono){const p=P.get(chiave(m.chi));if(p){p.tolto-=m.importo;p.mov.push(m);}continue;}const c=cls(m);if(c.categoria!==AN||c.tipo!=='Spesa'&&c.tipo!=='Entrata extra')continue;
+    const n=chiDi(m,c),k=chiave(n),p=P.get(k)||{n,dato:0,reso:0,tolto:0,mov:[]};if(c.tipo==='Spesa')p.dato-=m.importo;else p.reso+=m.importo-regaloDi(m,c);p.mov.push(m);P.set(k,p);}
+  return [...P.values()].map(p=>({...p,resta:p.n?Math.max(0,Math.round((p.dato-p.reso-p.tolto)*100)/100):Math.round((p.dato-p.reso)*100)/100})).sort((a,b)=>!a.n-!b.n||b.resta-a.resta);}
 const restaDi=n=>(perPersona().find(p=>p.n&&chiave(p.n)===chiave(n))||{resta:0}).resta;
 const frasePers=(n,rg=0)=>{const v=restaDi(n);return v>0.005?`${n} deve ancora ridarti ${fmt(v)}.`:`Con ${n} sei in pari.`+(rg>0.005?` ${fmt(rg)} contano come regalo.`:'');};
 // quanto deve la persona senza contare il movimento m, che può essere già salvato
-function debitoSenza(n,m){let d=0;for(const x of S.mov){if(m&&x.id===m.id)continue;const c=cls(x);if(c.categoria!==AN||chiave(chiDi(x,c))!==chiave(n))continue;d-=c.tipo==='Spesa'?x.importo:x.importo-regaloDi(x,c);}return Math.max(0,Math.round(d*100)/100);}
+function debitoSenza(n,m){let d=0;for(const x of S.mov){if(m&&(x.id===m.id||x.per===m.id))continue;if(x.abbuono){if(chiave(x.chi)===chiave(n))d+=x.importo;continue;}const c=cls(x);if(c.categoria!==AN||chiave(chiDi(x,c))!==chiave(n))continue;d-=c.tipo==='Spesa'?x.importo:x.importo-regaloDi(x,c);}return Math.max(0,Math.round(d*100)/100);}
 const eccesso=(n,v,m)=>Math.max(0,Math.round((v-debitoSenza(n,m))*100)/100);
 function fissaRegalo(m){const c=cls(m);if(c.tipo!=='Entrata extra'||c.categoria!==AN||!chiDi(m,c)){delete m.regalo;return 0;}const e=eccesso(chiDi(m,c),m.importo,m);if(e>0.005)m.regalo=e;else delete m.regalo;return e;}
+// ridà meno del dovuto: quanto manca. Se la cifra è vicina a un singolo anticipo, conta quello e non tutto il debito
+function mancano(n,v,m){const d=debitoSenza(n,m);if(!(v>0)||v>=d-0.005)return 0;const A=[],Q=[],R=resi();
+  for(const x of S.mov){if(x.abbuono||m&&x.id===m.id)continue;const c=cls(x);if(c.categoria!==AN||chiave(chiDi(x,c))!==chiave(n))continue;
+    if(x.importo<0)A.push(-x.importo-(R.su.get(x.id)||0));else if(c.tipo==='Entrata extra')Q.push(x.importo-regaloDi(x,c)+aCaricoDi(x));}
+  Q.forEach(q=>{const i=A.findIndex(a=>Math.abs(a-q)<0.005);if(i>=0)A.splice(i,1);}); // già ridati per intero
+  if(A.some(a=>Math.abs(a-v)<0.005))return 0;const V=[...A,d].map(a=>a-v).filter(x=>x>0.005&&piccola(x,v));
+  return Math.round(Math.min(d-v,...V)*100)/100;}
+const piccola=(x,v)=>x<=Math.max(5,(x+v)*.1);
+const aCaricoDi=m=>Math.round(sum(S.mov.map(x=>x.abbuono&&x.per===m.id?-x.importo:0))*100)/100;
+function togliAbbuono(id){const A=S.mov.filter(x=>x.abbuono&&x.per===id);if(!A.length)return;S.eliminati=[...(S.eliminati||[]),...A.map(x=>x.id)];S.mov=S.mov.filter(x=>!A.includes(x));}
+function mettiACarico(m,n,v){if(!(v>0.005))return;S.mov.push({id:'man|'+Date.now()+'q',data:m.data,desc:'Differenza lasciata a '+n,importo:-v,conto:'A carico mio',carta:null,rif:'',contro:'',manuale:true,manTipo:'Spesa',manCat:'Altro',abbuono:true,chi:n,per:m.id});S.mov.sort((a,b)=>a.data<b.data?-1:a.data>b.data?1:0);}
+// si propone solo sull'ultimo rimborso: dopo un anticipo nuovo il resto è un'altra storia
+const anticipoDopo=(n,data)=>S.mov.some(x=>{if(x.abbuono||x.importo>=0||x.data<=data)return false;const c=cls(x);return c.categoria===AN&&chiave(chiDi(x,c))===chiave(n);});
+const resto=(m,n)=>anticipoDopo(n,m.data)?0:Math.min(mancano(n,m.importo,m),restaDi(n));
+const ultimoReso=p=>{const x=p.mov.filter(m=>m.importo>0&&cls(m).tipo==='Entrata extra').pop();return x&&!anticipoDopo(p.n,x.data)?x:null;};
 // chi non deve niente non può rimborsare
 function noRimborso(n,v,m){if(!n||!(v>0)||debitoSenza(n,m)>0.005)return '';
   const sn=S.mov.filter(x=>{const k=cls(x);return x.importo<0&&k.tipo==='Spesa'&&k.categoria===AN&&!chiDi(x,k);}).pop();
@@ -850,16 +872,16 @@ function bonificiDaConfermare(){const D=perPersona().filter(p=>p.n&&p.resta>0.00
   for(const m of S.mov){if(!(m.importo>0)||m.manuale||m.sospeso||m.manTipo||m.manCat||m.nonRimborso||R.di.has(m.id)||m.conto==='Revolut cointestato'||Date.parse(m.data)<lim)continue;
     const c=cls(m);if(!(c.tipo==='Entrata extra'&&!c.categoria||c.tipo==='Giroconto'&&m.conto==='isybank'&&/^Bonifico ricevuto/.test(m.desc)))continue;
     const da=mittente(m);if(!da||S.cfg.nome&&stessoNome(S.cfg.nome,da))continue;
-    const prima=D.filter(p=>p.mov.some(x=>x.importo<0&&x.data<=m.data)),noto=A[parole(da)];
+    const prima=D.filter(p=>p.mov.some(x=>x.importo<0&&!x.abbuono&&x.data<=m.data)),noto=A[parole(da)];
     const N=noto?prima.filter(p=>chiave(p.n)===chiave(noto)):prima.filter(p=>stessoNome(p.n,da));
     if(N.length)out.push({m,da,sicuro:N.length===1,nomi:N});
     else if(!noto){const G=prima.filter(p=>generico(p.n));if(G.length)out.push({m,da,sicuro:false,nomi:G});}}
   return out;}
-function confermaBonifico(id,n){const m=S.mov.find(x=>x.id===id);if(!m)return;if(!(debitoSenza(n,m)>0.005)){msg(`${n} non ti deve più niente.`);render();return;}
-  m.manTipo='Entrata extra';m.manCat=AN;m.reso='';S.modificato=new Date().toISOString();segnaChi(m,n);}
+function confermaBonifico(id,n,chiudi){const m=S.mov.find(x=>x.id===id);if(!m)return;if(!(debitoSenza(n,m)>0.005)){msg(`${n} non ti deve più niente.`);render();return;}
+  m.manTipo='Entrata extra';m.manCat=AN;m.reso='';S.modificato=new Date().toISOString();segnaChi(m,n,chiudi);}
 function apriPersone(){const P=perPersona(),pari=P.filter(p=>p.n&&Math.abs(p.resta)<0.005),t=daRiavere();
   el('ptit').textContent=t<-0.005?'Anticipi ricevuti in più':'Anticipi da riavere';el('pquanto').textContent=fmt(Math.abs(t));
-  el('plista').innerHTML=P.filter(p=>!pari.includes(p)).map(p=>`<details class="pers"><summary><span><b>${p.n?esc(p.n):'Senza nome'}</b><small>${!p.n?'Tocca e scegli di chi sono':p.resta<0?'soldi ricevuti senza nome':p.reso>0.005?`ridati ${fmt(p.reso)} su ${fmt(p.dato)}`:'non ha ancora ridato niente'}</small></span><b>${fmt(Math.abs(p.resta))}</b></summary>${p.mov.slice().reverse().map(m=>rigaMov(m,true)).join('')}${p.n&&p.resta>0?`<button class="b az" data-reso="${esc(p.n)}">Mi ha dato i contanti</button>`:''}</details>`).join('')+
+  el('plista').innerHTML=P.filter(p=>!pari.includes(p)).map(p=>`<details class="pers"><summary><span><b>${p.n?esc(p.n):'Senza nome'}</b><small>${!p.n?'Tocca e scegli di chi sono':p.resta<0?'soldi ricevuti senza nome':p.reso>0.005?`ridati ${fmt(p.reso)} su ${fmt(p.dato)}`:'non ha ancora ridato niente'}</small></span><b>${fmt(Math.abs(p.resta))}</b></summary>${p.mov.slice().reverse().map(m=>rigaMov(m,true)).join('')}${p.n&&p.resta>0?`<button class="b az" data-reso="${esc(p.n)}">Mi ha dato i contanti</button>${ultimoReso(p)?` <button class="g az" data-chiudi="${esc(p.n)}">${esc(fmt(p.resta))} a carico mio</button>`:''}`:''}</details>`).join('')+
     (pari.length?`<p class="muted" style="margin:12px 0 0">In pari: ${pari.map(p=>esc(p.n)).join(', ')}</p>`:'');
   if(!el('pdlg').open)el('pdlg').showModal();el('pdlg').scrollTop=0;}
 const R1=(l,v,x='')=>`<div class="r ${x}"><span>${l}</span><span>${v}</span></div>`;
@@ -944,9 +966,9 @@ function avvisi(){const oggi=new Date(),ld=lastData(),A=[],banca=Object.keys(S.s
   const sn=S.mov.filter(m=>{const c=cls(m);return c.categoria===AN&&(c.tipo==='Spesa'&&m.importo<0||c.tipo==='Entrata extra')&&!chiDi(m,c);});
   if(sn.length){const m=sn[sn.length-1],v=esc(nomeDi(m))+', '+esc(fmt(Math.abs(m.importo)));a(m.importo<0?'Chi deve ridarti questi soldi?':'Chi ti ha ridato questi soldi?',v+(sn.length>1?`. Senza nome in tutto: ${sn.length}`:''),`<button class="b" data-apm="${esc(m.id)}">Segna il nome</button>`);}
   {const B=bonificiDaConfermare();if(B.length){const {m,da,sicuro,nomi}=B[0],p=nomi[0],g=+m.data.slice(8),quando=`${g===8||g===11?"dell'":'del '}${g} ${meseNome(m.data.slice(0,7))}`,ec=sicuro?eccesso(p.n,m.importo,m):0,altri=B.length>1?` Altri da confermare: ${B.length-1}.`:'';
-    const bt=(t,n,k='b')=>`<button class="${k}" data-bon="${esc(m.id)}" data-chi="${esc(n)}">${esc(t)}</button>`;
-    a(sicuro?`${esc(p.n)} ti ha ridato ${esc(fmt(m.importo))}?`:`Chi ti ha mandato ${esc(fmt(m.importo))}?`,`Bonifico ${quando} da ${esc(da===da.toUpperCase()?da.toLowerCase().replace(/(^|[ '])[a-zà-ù]/g,x=>x.toUpperCase()):da)}. `+(sicuro?`Ti deve ${esc(fmt(p.resta))}.`+(ec>0.005?` I ${esc(fmt(ec))} in più contano come regalo.`:''):'Se è un rimborso, tocca chi è.')+altri,
-      `<div class="scelte">${sicuro?bt('Sì',p.n):nomi.slice(0,4).map(x=>bt(x.n,x.n)).join('')}${bt(sicuro?'No':'Non è un rimborso','','g')}</div>`);}}
+    const mc=sicuro?mancano(p.n,m.importo,m):0,pic=mc>0.005&&piccola(mc,m.importo),bt=(t,n,k='b',ab='')=>`<button class="${k}" data-bon="${esc(m.id)}" data-chi="${esc(n)}" data-ab="${ab}">${esc(t)}</button>`;
+    a(sicuro?`${esc(p.n)} ti ha ridato ${esc(fmt(m.importo))}?`:`Chi ti ha mandato ${esc(fmt(m.importo))}?`,`Bonifico ${quando} da ${esc(da===da.toUpperCase()?da.toLowerCase().replace(/(^|[ '])[a-zà-ù]/g,x=>x.toUpperCase()):da)}. `+(sicuro?`Ti deve ${esc(fmt(p.resta))}.`+(pic?` Mancano ${esc(fmt(mc))} per arrivare a ${esc(fmt(mc+m.importo))}.`:'')+(ec>0.005?` I ${esc(fmt(ec))} in più contano come regalo.`:''):'Se è un rimborso, tocca chi è.')+altri,
+      `<div class="scelte">${sicuro?(pic?bt(`Sì, ${fmt(mc)} a carico mio`,p.n,'b','1')+bt('Sì, me li deve ancora',p.n,'g','0'):bt('Sì',p.n,'b','0')):nomi.slice(0,4).map(x=>bt(x.n,x.n)).join('')}${bt(sicuro?'No':'Non è un rimborso','','g')}</div>`);}}
   const rate=S.mov.filter(m=>m.data.startsWith(ym)&&cls(m).categoria==="Pagamenti a rate (Klarna, PayPal…)");if(rate.length)a('Acquisti a rate: '+esc(fmt(-sum(rate.map(m=>m.importo)))),(rate.length===1?'1 rata pagata':rate.length+' rate pagate')+' questo mese.');
   return A;}
 function renderMese(){
@@ -988,7 +1010,7 @@ document.addEventListener('click',e=>{const t=e.target,x=t.closest('.tx');if(x&&
   const hc=t.closest('[data-hc]');if(hc){FA.modo='mese';FA.ym=ymOggi();FA.aperta=hc.dataset.hc;go('riep');}
   const fc=t.closest('[data-fc]');if(fc){const q=corto(fc.dataset.fc);FM.q=FM.q===q?'':q;el('fq').value=FM.q;renderMov();}
   if(t.closest('[data-vedian]'))apriPersone();
-  const bo=t.closest('[data-bon]');if(bo){if(bo.dataset.chi)confermaBonifico(bo.dataset.bon,bo.dataset.chi);else{const m=S.mov.find(x=>x.id===bo.dataset.bon);if(m){m.nonRimborso=true;save();render();msg('Va bene, resta tra le altre entrate.');}}return;}
+  const bo=t.closest('[data-bon]');if(bo){if(bo.dataset.chi)confermaBonifico(bo.dataset.bon,bo.dataset.chi,bo.dataset.ab?bo.dataset.ab==='1':null);else{const m=S.mov.find(x=>x.id===bo.dataset.bon);if(m){m.nonRimborso=true;save();render();msg('Va bene, resta tra le altre entrate.');}}return;}
   const am=t.closest('[data-apm]');if(am)apriMov(am.dataset.apm);
   const v=t.closest('[data-vai]');if(v)go(v.dataset.vai);
   const b=t.closest('[data-ctfix]');if(b)openCash('ricevuto',+b.dataset.ctfix);
@@ -999,41 +1021,46 @@ let editMov=null; // id: la sincronizzazione può sostituire S mentre la scheda 
 const movAperto=()=>S.mov.find(x=>x.id===editMov);
 function apriMov(id){const m=S.mov.find(x=>x.id===id);if(!m)return;editMov=m.id;const c=cls(m),chip=(l,k,on)=>`<button data-s="${esc(k)}" aria-pressed="${!!on}">${esc(l)}</button>`;
   el('msub').textContent=new Date(m.data+'T12:00').toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+', '+m.conto+(m.carta?`, carta ${scopo(m)} (${m.carta})`:'')+(m.sospeso?', in sospeso':'');
-  el('mimpw').classList.toggle('hide',!m.manuale);el('mimp').value=Math.abs(m.importo).toFixed(2).replace('.',',');el('mno').textContent='';el('mtitle').textContent=nomeDi(m);el('mamt').textContent=(m.importo>0?'+':'')+fmt(m.importo);el('mref').textContent=[!m.manuale&&nomeDi(m)!==m.desc?'Per la banca: '+m.desc:'',m.rif,m.contro].filter(Boolean).join(', ');
+  el('mimpw').classList.toggle('hide',!m.manuale||!!m.abbuono);el('mimp').value=Math.abs(m.importo).toFixed(2).replace('.',',');el('mno').textContent='';el('mtitle').textContent=nomeDi(m);el('mamt').textContent=(m.importo>0?'+':'')+fmt(m.importo);el('mref').textContent=[!m.manuale&&nomeDi(m)!==m.desc?'Per la banca: '+m.desc:'',m.rif,m.contro].filter(Boolean).join(', ');
   const spesa=c.tipo==='Spesa'||c.tipo==='Casa comune',cats=S.cfg.cats.map(k=>chip(corto(k[0]),'c|'+k[0],spesa&&c.categoria===k[0])).join('');
   const alt=chip('Spostamento tra conti','t|Giroconto',c.tipo==='Giroconto'),E=c.tipo==='Entrata extra';
   const R=resi(),rp=R.di.get(m.id),dm=d=>new Date(d+'T12:00').toLocaleDateString('it-IT',{day:'numeric',month:'long'}),acq=m.importo>0&&!m.manuale?acquistiPer(m):[];
   const an=c.categoria===AN&&(spesa||E)&&!rp,chi=an?chiDi(m,c):'';
-  el('mscelte').innerHTML=(an?`<h3>${E?'Chi te li ha ridati':'Chi deve ridarteli'}</h3><div class="chips">${nomiNoti().map(n=>chip(n,'p|'+n,chiave(n)===chiave(chi))).join('')}</div><div class="nuovo"><input id="mchi" autocomplete="off" aria-label="Nome" placeholder="${nomiNoti().length?'Un altro nome':'Scrivi il nome'}"><button class="b" data-nuovo>Salva</button></div>`:'')+(m.importo>0?`<h3>Che entrata è</h3><div class="chips">${chip('Stipendio','t|Stipendio',c.tipo==='Stipendio')+chip('Rimborso di un anticipo','e|'+AN,E&&c.categoria===AN)+chip('Regalo ricevuto','e|Regalo ricevuto',E&&c.categoria==='Regalo ricevuto')+chip('Altra entrata','e|',E&&c.categoria!==AN&&c.categoria!=='Regalo ricevuto')+alt}</div><p class="muted" style="margin:10px 0 0;font-size:13px">Rimborso di un anticipo: una persona ti ridà i soldi che hai speso per lei.</p>${m.manuale?'':`<h3>${rp?'Il negozio ti ha rimborsato questo acquisto':'Oppure un negozio ti ha rimborsato un acquisto'}</h3>`}<div class="chips">${acq.map(p=>chip(`${nomeDi(p)}, ${dm(p.data)}, ${fmt(-p.importo)}`,'r|'+p.id,rp===p)).join('')}</div><details ${spesa&&!rp?'open':''}><summary>${m.manuale?'Un negozio mi ha rimborsato un acquisto':acq.length?'L\'acquisto non è in elenco':'Scegli la categoria dell\'acquisto'}</summary><div class="chips">${S.cfg.cats.map(k=>chip(corto(k[0]),'c|'+k[0],spesa&&!rp&&c.categoria===k[0])).join('')}</div></details>`:
+  const gia=E&&an&&chi?aCaricoDi(m):0,mc=gia||(E&&an&&chi?resto(m,chi):0);
+  el('mscelte').innerHTML=m.abbuono?`<h3>Categoria</h3><div class="chips">${S.cfg.cats.filter(k=>k[0]!==AN&&k[0]!==TR).map(k=>chip(corto(k[0]),'c|'+k[0],c.categoria===k[0])).join('')}</div>`:(mc>0.005?`<h3>${gia?'La differenza di':'Mancano'} ${fmt(mc)}</h3><div class="chips">${chip('Me li deve ancora','a|0',!gia)+chip('A carico mio','a|1',!!gia)}</div>`:'')+(an?`<h3>${E?'Chi te li ha ridati':'Chi deve ridarteli'}</h3><div class="chips">${nomiNoti().map(n=>chip(n,'p|'+n,chiave(n)===chiave(chi))).join('')}</div><div class="nuovo"><input id="mchi" autocomplete="off" aria-label="Nome" placeholder="${nomiNoti().length?'Un altro nome':'Scrivi il nome'}"><button class="b" data-nuovo>Salva</button></div>`:'')+(m.importo>0?`<h3>Che entrata è</h3><div class="chips">${chip('Stipendio','t|Stipendio',c.tipo==='Stipendio')+chip('Rimborso di un anticipo','e|'+AN,E&&c.categoria===AN)+chip('Regalo ricevuto','e|Regalo ricevuto',E&&c.categoria==='Regalo ricevuto')+chip('Altra entrata','e|',E&&c.categoria!==AN&&c.categoria!=='Regalo ricevuto')+alt}</div><p class="muted" style="margin:10px 0 0;font-size:13px">Rimborso di un anticipo: una persona ti ridà i soldi che hai speso per lei.</p>${m.manuale?'':`<h3>${rp?'Il negozio ti ha rimborsato questo acquisto':'Oppure un negozio ti ha rimborsato un acquisto'}</h3>`}<div class="chips">${acq.map(p=>chip(`${nomeDi(p)}, ${dm(p.data)}, ${fmt(-p.importo)}`,'r|'+p.id,rp===p)).join('')}</div><details ${spesa&&!rp?'open':''}><summary>${m.manuale?'Un negozio mi ha rimborsato un acquisto':acq.length?'L\'acquisto non è in elenco':'Scegli la categoria dell\'acquisto'}</summary><div class="chips">${S.cfg.cats.map(k=>chip(corto(k[0]),'c|'+k[0],spesa&&!rp&&c.categoria===k[0])).join('')}</div></details>`:
     `<h3>Categoria</h3><div class="chips">${cats}</div><h3>Non è una spesa</h3><div class="chips">${alt+chip('Investimento','t|Investimento',c.tipo==='Investimento')}</div>`);
-  const rg=regaloDi(m,c);el('mnota').textContent=rg?`${fmt(m.importo-rg)} sono il rimborso, ${fmt(rg)} in più contano come regalo.`:rp?'Il reso e l\'acquisto si annullano: non conta come entrata.':R.su.has(m.id)?`Reso: ti hanno ridato ${fmt(R.su.get(m.id))}. Nelle spese ${peso(m)<0.005?'non conta più':'conta '+fmt(peso(m))}.`:m.importo>0&&spesa?`Ora conta come rimborso di un negozio: toglie ${fmt(m.importo)} dalle spese${c.categoria?' in '+corto(c.categoria):''}.`:m.manuale||m.importo>0?'':'La categoria vale anche per gli altri movimenti con lo stesso nome.';el('mdel').classList.toggle('hide',!m.manuale);if(!el('mdlg').open)el('mdlg').showModal();el('mdlg').scrollTop=0;}
+  const rg=regaloDi(m,c);el('mnota').textContent=m.abbuono?`È la parte di un anticipo che hai deciso di non farti ridare: conta tra le tue spese. Se la elimini, ${m.chi} te la deve di nuovo.`:rg?`${fmt(m.importo-rg)} sono il rimborso, ${fmt(rg)} in più contano come regalo.`:rp?'Il reso e l\'acquisto si annullano: non conta come entrata.':R.su.has(m.id)?`Reso: ti hanno ridato ${fmt(R.su.get(m.id))}. Nelle spese ${peso(m)<0.005?'non conta più':'conta '+fmt(peso(m))}.`:m.importo>0&&spesa?`Ora conta come rimborso di un negozio: toglie ${fmt(m.importo)} dalle spese${c.categoria?' in '+corto(c.categoria):''}.`:m.manuale||m.importo>0?'':'La categoria vale anche per gli altri movimenti con lo stesso nome.';el('mdel').classList.toggle('hide',!m.manuale);if(!el('mdlg').open)el('mdlg').showModal();el('mdlg').scrollTop=0;}
 // acquisti a cui può riferirsi un accredito: prima quello collegato, poi lo stesso negozio, poi la cifra più vicina
 function acquistiPer(m){const R=resi(),rp=R.di.get(m.id),neg=rimborsabile(cls0(m)),v=p=>p===rp?99:somiglia(m,p,neg);
   return S.mov.filter(p=>p===rp||acquisto(p)&&p.data<=m.data&&-p.importo-(R.su.get(p.id)||0)>=m.importo-0.005).map(p=>[p,v(p)]).sort((a,b)=>b[1]-a[1]||b[0].importo-a[0].importo).slice(0,6).map(x=>x[0]);}
-function segnaChi(m,n){n=nomeGiusto(n);if(!n)return;const no=m.importo>0&&cls(m).tipo==='Entrata extra'&&noRimborso(n,m.importo,m);if(no)return bloccato(no);const v=m.manuale&&daContanti(m);m.chi=n;if(v)m.desc=m.desc.replace(v,()=>n);if(m.importo>0&&!m.manuale){const da=parole(mittente(m));if(da)S.cfg.mittenti={...(S.cfg.mittenti||{}),[da]:n};}S.modificato=new Date().toISOString();const rg=fissaRegalo(m);el('mdlg').close();save();render();msg(frasePers(n,rg));}
+function segnaChi(m,n,chiudi){n=nomeGiusto(n);if(!n)return;const no=m.importo>0&&cls(m).tipo==='Entrata extra'&&noRimborso(n,m.importo,m);if(no)return bloccato(no);const v=m.manuale&&daContanti(m);m.chi=n;if(v)m.desc=m.desc.replace(v,()=>n);if(m.importo>0&&!m.manuale){const da=parole(mittente(m));if(da)S.cfg.mittenti={...(S.cfg.mittenti||{}),[da]:n};}togliAbbuono(m.id);S.modificato=new Date().toISOString();const rg=fissaRegalo(m),mc=m.importo>0&&cls(m).tipo==='Entrata extra'?resto(m,n):0;if(chiudi)mettiACarico(m,n,mc);
+  el('mdlg').close();save();render();msg((chiudi&&mc?`${fmt(mc)} a carico tuo. `:'')+frasePers(n,rg));if(chiudi==null&&mc>0.005)apriMov(m.id);} // manca qualcosa: decide lui
 const bloccato=t=>{const p=el('mno');p.textContent=t+' Se non è un rimborso, scegli "Regalo ricevuto" o "Altra entrata".';p.scrollIntoView({block:'nearest'});};
 // solo i contanti scritti a mano: quelli della banca hanno l'importo vero
 function cambiaImporto(){const m=movAperto();if(!m||!m.manuale)return;const v=Math.round(eur(el('mimp').value)*100)/100,c=cls(m),prima=Math.abs(m.importo);
   if(!v){el('mno').textContent='Scrivi un importo maggiore di zero.';el('mimp').focus();return;}
   const no=m.importo>0&&v>prima&&c.tipo==='Entrata extra'&&noRimborso(chiDi(m,c),v,m);if(no){el('mno').textContent=no;el('mimp').focus();return;}
-  m.importo=m.importo<0?-v:v;const rg=fissaRegalo(m),n=chiDi(m,c);
+  m.importo=m.importo<0?-v:v;togliAbbuono(m.id);S.modificato=new Date().toISOString();const rg=fissaRegalo(m),n=chiDi(m,c),mc=m.importo>0&&n&&c.tipo==='Entrata extra'?resto(m,n):0;
   if(c.tipo==='Spesa'&&n)S.mov.filter(x=>x.regalo&&chiave(chiDi(x))===chiave(n)).forEach(fissaRegalo); // corretto l'anticipo, si ricalcola anche il regalo
-  el('mdlg').close();save();render();msg((v===prima?'Salvato.':`Importo cambiato da ${fmt(prima)} a ${fmt(v)}.`)+(rg>0.005?` ${fmt(rg)} contano come regalo.`:''));}
+  el('mdlg').close();save();render();msg((v===prima?'Salvato.':`Importo cambiato da ${fmt(prima)} a ${fmt(v)}.`)+(rg>0.005?` ${fmt(rg)} contano come regalo.`:''));if(mc>0.005)apriMov(m.id);}
 el('mimpok').onclick=cambiaImporto;el('mimp').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();cambiaImporto();}};
 el('mscelte').onkeydown=e=>{const m=movAperto();if(e.key==='Enter'&&e.target.id==='mchi'&&m){e.preventDefault();segnaChi(m,e.target.value);}};
 el('mscelte').onclick=e=>{const b=e.target.closest('[data-s]'),m=movAperto();if(m&&e.target.closest('[data-nuovo]')){if(el('mchi').value.trim())segnaChi(m,el('mchi').value);else el('mchi').focus();return;}if(!b||!m)return;const i=b.dataset.s.indexOf('|'),k=b.dataset.s.slice(0,i),v=b.dataset.s.slice(i+1),c=cls(m);
   if(k==='p')return segnaChi(m,v);
-  if(k==='r'){m.reso=v;delete m.manTipo;delete m.manCat;save();render();el('mdlg').close();msg('Reso collegato all\'acquisto.');return;}
-  if(m.importo>0&&!m.manuale){m.reso='';if(k==='c'){m.manTipo='Spesa';m.manCat=v;save();render();el('mdlg').close();msg('Salvato.');return;}}
+  if(k==='a'){const n=chiDi(m,c),gia=aCaricoDi(m);if((v==='1')===gia>0)return el('mdlg').close();togliAbbuono(m.id);const q=v==='1'?resto(m,n):0;mettiACarico(m,n,q);el('mdlg').close();save();render();msg((q?`${fmt(q)} a carico tuo. `:'')+frasePers(n));return;}
+  if(k==='r'){togliAbbuono(m.id);m.reso=v;delete m.manTipo;delete m.manCat;save();render();el('mdlg').close();msg('Reso collegato all\'acquisto.');return;}
+  if(m.importo>0&&!m.manuale){m.reso='';if(k==='c'){togliAbbuono(m.id);m.manTipo='Spesa';m.manCat=v;save();render();el('mdlg').close();msg('Salvato.');return;}}
   if(k==='c'){if(v!==c.categoria||gruppo(c)!=='Spese'){if(!m.manuale){S.cfg.regole[normKey(m.desc)]=v;S.mov.forEach(x=>{if(!x.manuale&&!x.manTipo&&normKey(x.desc)===normKey(m.desc))delete x.manCat;});}m.manCat=v;if(c.tipo!=='Spesa')m.manTipo=c.tipo==='Casa comune'?'Casa comune':'Spesa';}}
-  else if(k==='e'){const n=v===AN&&m.importo>0&&(m.chi??daContanti(m)),no=n&&noRimborso(n,m.importo,m);if(no)return bloccato(no);m.manTipo='Entrata extra';m.manCat=v;fissaRegalo(m);}
-  else{m.manTipo=v;m.manCat='';}
+  else if(k==='e'){const n=v===AN&&m.importo>0&&(m.chi??daContanti(m)),no=n&&noRimborso(n,m.importo,m);if(no)return bloccato(no);if(v!==AN)togliAbbuono(m.id);m.manTipo='Entrata extra';m.manCat=v;fissaRegalo(m);}
+  else{togliAbbuono(m.id);m.manTipo=v;m.manCat='';}
   save();render();if(v===AN&&!chiDi(m))return apriMov(m.id); // manca solo il nome
   el('mdlg').close();msg('Salvato.');};
-el('mdel').onclick=()=>{const m=movAperto();if(!m)return;S.mov=S.mov.filter(x=>x!==m);S.eliminati=S.eliminati||[];S.eliminati.push(m.id);el('mdlg').close();save();render();msg('Movimento eliminato.');};
+el('mdel').onclick=()=>{const m=movAperto();if(!m)return;togliAbbuono(m.id);S.mov=S.mov.filter(x=>x!==m);S.eliminati=S.eliminati||[];S.eliminati.push(m.id);el('mdlg').close();save();render();msg('Movimento eliminato.');};
 el('mchiudi').onclick=()=>el('mdlg').close();
 el('pchiudi').onclick=()=>el('pdlg').close();el('ptutti').onclick=()=>{el('pdlg').close();vaiMov({ym:null,q:'anticip'});};
-el('plista').onclick=e=>{const x=e.target.closest('.tx'),b=e.target.closest('[data-reso]');if(x){el('pdlg').close();apriMov(x.dataset.id);}else if(b){el('pdlg').close();openCash('ricevuto',0,b.dataset.reso);}};
+el('plista').onclick=e=>{const x=e.target.closest('.tx'),b=e.target.closest('[data-reso]');if(x){el('pdlg').close();apriMov(x.dataset.id);}else if(b){el('pdlg').close();openCash('ricevuto',0,b.dataset.reso);}
+  const k=e.target.closest('[data-chiudi]');if(k){if(!k.dataset.ok){k.dataset.ok=1;k.textContent='Tocca ancora per confermare';return;}
+    const p=perPersona().find(x=>x.n===k.dataset.chiudi),u=p&&ultimoReso(p);if(!u||!(p.resta>0))return;mettiACarico(u,p.n,p.resta);save();render();apriPersone();msg(`${fmt(p.resta)} a carico tuo. ${frasePers(p.n)}`);}};
 document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target===d){const r=d.getBoundingClientRect();if(e.clientY<r.top||e.clientY>r.bottom||e.clientX<r.left||e.clientX>r.right)d.close('cancel');}}));
 
 // ---------- Analisi
@@ -1124,7 +1151,7 @@ function go(v){const oggi=new Date();gGiorno=gSopra=null;zitto();VISTA=v;documen
 function render(){disegna();renderSet();renderSaldi();Cassa.set(KEY,JSON.stringify(S));}
 function ricorrenti(){
   const ld=lastData();if(!ld)return[];const d0=new Date(ld);d0.setMonth(d0.getMonth()-4);const from=d0.toISOString().slice(0,10);
-  const g={};S.mov.filter(m=>m.data>=from&&m.importo<0&&cls(m).tipo==='Spesa').forEach(m=>{const k=normKey(m.desc);(g[k]=g[k]||[]).push(m);});
+  const g={};S.mov.filter(m=>m.data>=from&&m.importo<0&&!m.abbuono&&cls(m).tipo==='Spesa').forEach(m=>{const k=normKey(m.desc);(g[k]=g[k]||[]).push(m);});
   const out=[];for(const [k,arr] of Object.entries(g)){const mesi=new Set(arr.map(m=>m.data.slice(0,7)));if(mesi.size<2)continue;if(arr.length>mesi.size*1.5)continue;
     const v=arr.map(m=>-m.importo),avg=sum(v)/v.length;if(v.some(x=>Math.abs(x-avg)>avg*0.25+0.5))continue;
     const abbCard=arr.some(m=>scopo(m)==='Abbonamenti');
@@ -1139,18 +1166,21 @@ let cMode='spesa';
 function setCMode(m){cMode=m;document.querySelectorAll('#cmode button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===m?'true':'false'));document.getElementById('cspesa').style.display=m==='spesa'?'':'none';document.getElementById('cric').style.display=m==='spesa'?'none':'';cNomi();}
 document.getElementById('cmode').addEventListener('click',e=>{const b=e.target.closest('button[data-m]');if(b)setCMode(b.dataset.m);});
 // il nome serve se è un anticipo; per un regalo resta facoltativo
-function cNomi(){const an=cMode==='spesa'&&el('cca').value===AN,n=el('cchi').value.trim(),v=n?restaDi(n):0;el('cperw').classList.toggle('hide',!an);el('cper').required=an;el('cchi').required=cMode!=='spesa'&&eur(el('crimb').value)>0;
+let cAbb=false; // la differenza la mette lui a carico suo, mai da sola
+function cNomi(e){if(e&&e.target&&/^(crimb|cchi)$/.test(e.target.id)&&e.type==='input')cAbb=false;const an=cMode==='spesa'&&el('cca').value===AN,n=el('cchi').value.trim(),v=n?restaDi(n):0;el('cperw').classList.toggle('hide',!an);el('cper').required=an;el('cchi').required=cMode!=='spesa'&&eur(el('crimb').value)>0;
   const no=cMode==='spesa'?'':noRimborso(nomeGiusto(n),eur(el('crimb').value));el('cno').textContent=no&&no+' Se è un regalo, o un anticipo di prima del '+INIZIO().split('-').reverse().join('/')+', scrivi la cifra in "Regalo o altro".';
-  const ec=no||cMode==='spesa'||!n?0:eccesso(n,eur(el('crimb').value));el('cdeve').textContent=v>0.005?`Deve ancora ridarti ${fmt(v)}.`+(ec>0.005&&eur(el('crimb').value)?` I ${fmt(ec)} in più contano come regalo.`:''):'';document.querySelectorAll('.nomi').forEach(d=>d.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',chiave(b.textContent)===chiave(el(d.dataset.per).value))));}
+  const ec=no||cMode==='spesa'||!n?0:eccesso(n,eur(el('crimb').value));el('cdeve').textContent=v>0.005?`Deve ancora ridarti ${fmt(v)}.`+(ec>0.005&&eur(el('crimb').value)?` I ${fmt(ec)} in più contano come regalo.`:''):'';{const v=eur(el('crimb').value),mc=cMode==='spesa'||no||!n?0:mancano(nomeGiusto(n),v);el('cmanca').classList.toggle('hide',!(mc>0.005));el('cmancat').textContent=`Mancano ${fmt(mc)} per arrivare a ${fmt(mc+v)}.`;el('cabb').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',!!b.dataset.a===cAbb));}
+  document.querySelectorAll('.nomi').forEach(d=>d.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',chiave(b.textContent)===chiave(el(d.dataset.per).value))));}
 // Invio in un campo vale Salva: da solo il browser premerebbe il primo pulsante (Annulla o Elimina)
 document.querySelectorAll('dialog form').forEach(f=>f.addEventListener('keydown',e=>{if(e.key!=='Enter'||e.isComposing||!/^(INPUT|SELECT)$/.test(e.target.tagName))return;e.preventDefault();if(!e.repeat&&f.closest('dialog').open)f.requestSubmit(f.querySelector('button[value=ok]'));}));
 el('cashf').addEventListener('submit',e=>{if(e.submitter?.value==='ok'&&el('cno').textContent){e.preventDefault();el('crimb').focus();}});
 el('dlg').addEventListener('input',cNomi);el('dlg').addEventListener('change',cNomi);
-document.querySelectorAll('.nomi').forEach(d=>d.onclick=e=>{const b=e.target.closest('button');if(b){el(d.dataset.per).value=b.textContent;cNomi();}});
+document.querySelectorAll('.nomi').forEach(d=>d.onclick=e=>{const b=e.target.closest('button');if(b){el(d.dataset.per).value=b.textContent;cAbb=false;cNomi();}});
+el('cabb').onclick=e=>{const b=e.target.closest('button');if(b){cAbb=!!b.dataset.a;cNomi();}};
 function openCash(mode,pre,chi){const n=new Date();document.getElementById('cd').value=n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0')+'-'+String(n.getDate()).padStart(2,'0');
   ['cde','cim','cper','cchi','crimb','creg'].forEach(id=>document.getElementById(id).value='');if(pre)document.getElementById('creg').value=String(pre).replace('.',',');
   document.getElementById('cca').innerHTML=catOptions('Altro');document.querySelectorAll('.nomi').forEach(d=>d.innerHTML=nomiNoti().slice(0,8).map(n=>`<button type="button">${esc(n)}</button>`).join(''));
-  if(chi){el('cchi').value=chi;el('crimb').value=restaDi(chi).toFixed(2).replace('.',',');}setCMode(mode||'spesa');el('dlg').returnValue='';el('dlg').showModal();}
+  cAbb=false;if(chi){el('cchi').value=chi;el('crimb').value=restaDi(chi).toFixed(2).replace('.',',');}setCMode(mode||'spesa');el('dlg').returnValue='';el('dlg').showModal();}
 const eur=v=>{v=String(v||'').replace(/[\s€]/g,'');const x=parseFloat(/^\d+\.\d{1,2}$/.test(v)?v:v.replace(/\./g,'').replace(',','.')); // 12.50 vale 12,50
   return x>0?x:0;};
 document.getElementById('dlg').addEventListener('close',()=>{const dl=document.getElementById('dlg');if(dl.returnValue!=='ok')return;const dt=document.getElementById('cd').value;if(!dt)return;const base='man|'+Date.now();
@@ -1159,7 +1189,7 @@ document.getElementById('dlg').addEventListener('close',()=>{const dl=document.g
   else{const chi=nomeGiusto(el('cchi').value)||'qualcuno',r=eur(document.getElementById('crimb').value),g=eur(document.getElementById('creg').value);if(!r&&!g)return;
     if(r)S.mov.push({id:base+'r',data:dt,desc:'Contanti da '+chi,importo:r,conto:'Contanti',carta:null,rif:'',contro:'',manuale:true,manTipo:'Entrata extra',manCat:AN,...(chi!=='qualcuno'?{chi}:{})});
     if(g)S.mov.push({id:base+'g',data:dt,desc:'Contanti da '+chi,importo:g,conto:'Contanti',carta:null,rif:'',contro:'',manuale:true,manTipo:'Entrata extra',manCat:'Regalo ricevuto'});}
-  S.mov.sort((a,b)=>a.data<b.data?-1:1);const u=S.mov.find(m=>m.id.startsWith(base)&&m.chi),rg=u?fissaRegalo(u):0;save();render();if(u)msg(frasePers(u.chi,rg));});
+  S.mov.sort((a,b)=>a.data<b.data?-1:1);const u=S.mov.find(m=>m.id.startsWith(base)&&m.chi),rg=u?fissaRegalo(u):0,mc=u&&u.importo>0&&cAbb?mancano(u.chi,u.importo,u):0;if(mc)mettiACarico(u,u.chi,mc);save();render();if(u)msg((mc?`${fmt(mc)} a carico tuo. `:'')+frasePers(u.chi,rg));});
 // contanti in tasca = contanti registrati (entrate - spese) - versati su isybank
 function contantiInTasca(fino){let v=+(S.cfg.contantiIniziali||0);for(const m of S.mov){if(fino&&m.data>fino)continue;if(m.conto==='Contanti')v+=m.importo;else if(isVersamento(m))v-=m.importo;else if(isPrelievo(m))v-=m.importo;}return v;}
 function renderSet(){
