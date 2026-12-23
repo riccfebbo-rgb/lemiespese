@@ -1186,7 +1186,6 @@ document.getElementById('invprima').onchange=e=>{S.cfg.inv=S.cfg.inv||{};S.cfg.i
 document.getElementById('ics').onclick=()=>dl('Promemoria_spese.ics',icsText(),'text/calendar');
 document.getElementById('sync').onclick=syncOra;
 document.getElementById('bk').addEventListener('click',()=>{S.ultimoBackup=new Date().toISOString();save();});
-if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 function applyTema(p){const d=p==='dark'||(p==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=d?'dark':'light';document.documentElement.dataset.themePref=p;
   const m=document.getElementById('mtc');if(m)m.content=d?'#0a0c0d':'#f3f4f1';document.querySelectorAll('#tema button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===p?'true':'false'));
   disegna();}
@@ -1243,6 +1242,8 @@ const Cassa=(()=>{
   // --- volto o impronta
   const ua=navigator.userAgent,ios=/iPhone|iPad/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1);
   const VOLTO=ios?'Face ID':/Macintosh/.test(ua)?'Touch ID':/Android/.test(ua)?'impronta o volto':'riconoscimento del dispositivo';
+  // su Mac solo le passkey del Portachiavi iCloud (macOS 15+) hanno PRF, non quelle nel profilo di Brave o Chrome
+  const altroMac=!ios&&/Macintosh/.test(ua)&&/Chrome\//.test(ua);
   let haVolto=false,annulla=null,provvisoria=null;
   const vediVolto=(async()=>{try{haVolto=!!sub&&!!window.PublicKeyCredential&&await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();}catch(e){}})();
   async function leggiVolto(id,sale){if(annulla)annulla.abort();annulla=new AbortController();
@@ -1284,7 +1285,8 @@ const Cassa=(()=>{
     az:[['Copia il codice',async b=>{try{await navigator.clipboard.writeText('Le mie spese, codice di recupero: '+mostra(c));b.textContent='Copiato ✓';}catch(e){errore('Non riesco a copiarlo: scrivilo a mano.');}}],['L\'ho salvato',()=>ok(),'b']]}));}
   function chiediVolto(){return new Promise(ok=>{provvisoria=null;schermo({tit:'Vuoi entrare anche con '+VOLTO+'?',txt:'Così il PIN ti serve solo di riserva.',az:[['Attiva',async b=>{b.disabled=true;$('blno').textContent='';let r;try{r=await attivaVolto();}catch(e){r='errore';}b.disabled=false;
       if(r==='ok')return ok(true);if(r==='ancora'){b.textContent='Conferma';$('bltxt').textContent='Ci siamo quasi: tocca Conferma per finire.';return;}
-      if(r==='no'){b.remove();errore('Questo dispositivo non permette di usarlo in modo sicuro: qui si entra con il PIN.');$('blaz').lastChild.textContent='Continua';return;}
+      if(r==='no'){$('blaz').lastChild.textContent='Continua con il PIN';if(altroMac){b.textContent='Riprova';errore('Il browser ha salvato Touch ID nel suo profilo, dove non può proteggere i dati. Deve usare il Portachiavi iCloud: nelle impostazioni delle password del browser attiva le passkey sui dispositivi Apple, poi riprova.');}
+        else{b.remove();errore('Questo browser non permette di usarlo in modo sicuro: qui si entra con il PIN.');}return;}
       errore('Non è andata a buon fine. Riprova, oppure continua con il solo PIN.');},'b'],['Solo PIN',()=>ok(false)]]});});}
   async function imposta(rinuncia){const p=await nuovoPin('Crea il tuo PIN',rinuncia);if(!p)return false;const c=nuovoCodice();await vediCodice(c);
     schermo({tit:'Proteggo i tuoi dati…'});const raw=rnd(32);await accendi({v:1,pin:await chiudiCon(p,raw),codice:await chiudiCon(c,raw)},raw);
@@ -1303,7 +1305,7 @@ const Cassa=(()=>{
   // --- avvio e richiusura
   function parti(){turno++;$('blin').value='';$('blcod').textContent='';html.classList.remove('chiuso');if(partita)return stato();partita=true;ultimo=Date.now();const s=document.createElement('script');s.textContent=$('app').textContent;document.body.append(s);stato();}
   async function ricarica(){if(chiudendo)return;html.classList.add('coperto');try{await finito();}catch(e){}chiudendo=true;location.reload();}
-  let via=0,timer=null,ultimo=Date.now();
+  let tornata=0,via=0,timer=null,ultimo=Date.now();
   function controlla(){if(!attiva||!partita)return;if(document.hidden){via=Date.now();html.classList.add('coperto');clearTimeout(timer);timer=setTimeout(ricarica,FUORI);}
     else{clearTimeout(timer);if(via&&Date.now()-via>=FUORI)return ricarica();via=0;ultimo=Date.now();html.classList.remove('coperto');}}
   document.addEventListener('visibilitychange',controlla);window.addEventListener('pageshow',e=>{if(e.persisted)controlla();});
@@ -1321,6 +1323,12 @@ const Cassa=(()=>{
       ['Disattiva',async()=>{if(!await conferma())return;if(conf.volto)scorda(conf.volto.id);await spegni();avviso('Blocco disattivato su questo dispositivo.');}]];
     $('blset').replaceChildren(...az.filter(Boolean).map(([t,f,cl])=>{const b=document.createElement('button');b.className=cl||'g';b.textContent=t;b.onclick=async()=>{try{await f();}catch(e){avviso('Non è andata a buon fine, riprova.');}if(!chiudendo)parti();};return b;}));}
   vediVolto.then(()=>{if(partita)stato();});
+  // aggiornamenti: cerca la versione nuova anche quando l'app torna in primo piano senza ripartire (su iPhone succede quasi sempre)
+  if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){const sw=navigator.serviceWorker,prima=!!sw.controller,nato=Date.now();let nuova=false;
+    const cerca=()=>sw.getRegistration().then(g=>g&&g.update()).catch(()=>{}),libera=()=>!document.querySelector('dialog[open]')&&!/^(INPUT|SELECT)$/.test((document.activeElement||{}).tagName||'');
+    sw.register('sw.js').then(cerca).catch(()=>{});
+    sw.addEventListener('controllerchange',()=>{if(!prima)return;nuova=true;if(partita&&libera()&&(document.hidden||Date.now()-nato<15000||Date.now()-tornata<15000))ricarica();});
+    document.addEventListener('visibilitychange',()=>{if(document.hidden){if(nuova&&partita&&libera())ricarica();}else{tornata=Date.now();cerca();}});}
   // toglie le copie dei dati che la vecchia versione lasciava nella memoria offline del browser
   if(window.caches)caches.keys().then(ks=>ks.filter(k=>k.startsWith('spese-')).forEach(async k=>{const c=await caches.open(k);(await c.keys()).forEach(r=>{if(!r.url.startsWith(location.origin+'/'))c.delete(r);});})).catch(()=>{});
   function avvia(){if(conf)return porta();if(!sub||ls.getItem(DOPO))return parti();
