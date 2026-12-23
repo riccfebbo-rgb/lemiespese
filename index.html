@@ -539,7 +539,7 @@ async function ghSync(){if(!GH)return;if(Cassa.get('eb_pending'))ebInvia();banca
   if(GH&&await ghPrezzo())changed=true;
   if(GH&&!ghErr&&await ghBanca())changed=true;
   if(GH&&!ghErr&&await ghScade())changed=true;
-  if(GH&&!ghErr){ghRiepilogo();Cassa.comune();}
+  if(GH&&!ghErr)ghRiepilogo().then(()=>Cassa.comune());
   ghBusy=false;syncPill();ghStat();if(changed)render();
   if(ghAgain){ghAgain=false;setTimeout(ghSync,300);}}
 function ghSchedule(){if(!GH)return;clearTimeout(ghTimer);ghTimer=setTimeout(ghSync,1200);}
@@ -1232,9 +1232,12 @@ const Cassa=(()=>{
     for(const n of RISERVATI){const v=ls.getItem(n);if(v==null)continue;m[n]=v.startsWith(PRE)?new TextDecoder().decode(await apri(k,{iv:v.split(':')[1],ct:v.split(':')[2]})):v;}
     chiave=raw;dek=k;mem=m;attiva=true;maestra=conf.comune?new Uint8Array(await apri(k,conf.comune)):raw;
     for(const n in m)if(!ls.getItem(n).startsWith(PRE))ls.setItem(n,await impacca(k,m[n]));}
+  // se un'altra finestra ha già messo il blocco si riparte da lì: cifrare due volte renderebbe i dati illeggibili
+  const giaChiuso=()=>!attiva&&(ls.getItem(LK)||RISERVATI.some(n=>(ls.getItem(n)||'').startsWith(PRE)));
   async function accendi(nuova,raw){const k=await imp(raw);if(partita)await finito();
     const pronti={};for(const n of RISERVATI){for(;;){const v=ls.getItem(n);if(v==null)break;pronti[n]=[v,await impacca(k,v)];if(ls.getItem(n)===v)break;}}
     for(const n in pronti)if(ls.getItem(n)!==pronti[n][0])return accendi(nuova,raw);
+    if(giaChiuso()){ricarica();return new Promise(()=>{});}
     conf=nuova;try{salvaConf();for(const n in pronti){ls.setItem(n,pronti[n][1]);mem[n]=pronti[n][0];}}
     catch(e){ls.removeItem(LK);for(const n in pronti)ls.setItem(n,pronti[n][0]);conf=null;mem={};throw e;}
     chiave=maestra=raw;dek=k;attiva=true;ls.removeItem(DOPO);}
@@ -1255,7 +1258,7 @@ const Cassa=(()=>{
       if(d.id!==await idDi(maestra)){altro=x;stato();if(!rimandato&&libera()&&!html.classList.contains('chiuso')){rimandato=true;await unisci();parti();}return;}
       altro=null;let mio=false,suo=false;for(const c of ['pin','codice']){const a=conf[c].t||0,b=d[c].t||0;if(b>a){conf[c]=d[c];suo=true;}else if(a>b)mio=true;}
       if(suo)salvaConf();if(mio)await pubblica(x.sha);}
-    catch(e){}finally{inCorso=false;}}
+    catch(e){visto=0;}finally{inCorso=false;}}
   const libera=()=>!document.querySelector('dialog[open]')&&!/^(INPUT|SELECT)$/.test((document.activeElement||{}).tagName||'');
   // chiede il PIN (o il codice) già in uso sugli altri dispositivi: restituisce la maestra, 'nuovo' o null
   function chiediComune(d,rinvia,nuovo){return new Promise(ok=>{const uno=()=>schermo({tit:'Scrivi il tuo PIN',txt:'È lo stesso che usi già sugli altri dispositivi.',campo:'pin',vai:async v=>{const a=aspetta();if(a)return a;const m=await apriCon(v,d.pin);if(!m)return sbagliato();ls.removeItem(TENT);ok(m);},
@@ -1345,7 +1348,7 @@ const Cassa=(()=>{
   document.addEventListener('visibilitychange',controlla);window.addEventListener('pageshow',e=>{if(e.persisted)controlla();});
   ['pointerdown','pointermove','keydown','wheel','touchmove'].forEach(e=>document.addEventListener(e,()=>{if(attiva&&partita&&Date.now()-ultimo>=FERMO)return ricarica();ultimo=Date.now();},{passive:true,capture:true}));
   setInterval(()=>{if(attiva&&partita&&!document.hidden&&Date.now()-ultimo>=FERMO)ricarica();},15000);
-  window.addEventListener('storage',e=>{if(e.key===LK&&ls.getItem(LK)!==grezzo&&partita)ricarica();});
+  window.addEventListener('storage',e=>{if(e.key===LK&&ls.getItem(LK)!==grezzo)ricarica();});
   // --- impostazioni
   const avviso=t=>{if(typeof msg==='function')msg(t);};
   function conferma(){return new Promise(ok=>schermo({tit:'Conferma con il PIN',campo:'pin',az:[conf.volto&&['Usa '+VOLTO,async()=>{try{const s=await leggiVolto(deb(conf.volto.id),deb(conf.volto.sale));await apri(await daVolto(s),conf.volto);ok(true);}catch(e){errore('Non ti ho riconosciuto. Riprova o usa il PIN.');}}],['Annulla',()=>ok(null)]],vai:async v=>{const k=await provaPin(v);if(typeof k==='string')return k;ok(k);}}));}
