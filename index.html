@@ -101,7 +101,7 @@ input,select{background:var(--bg);border:1px solid var(--line2);border-radius:14
 input[type=file]{min-height:0}
 table{border-collapse:collapse;width:100%;font-size:14px}th,td{padding:10px 6px;border-top:1px solid var(--line);text-align:right;white-space:nowrap}tr:first-child>*{border-top:0}th{color:var(--ink2);font-weight:560;font-size:13px}td:first-child,th:first-child{text-align:left;padding-left:0}
 tr.tot td{font-size:14px;font-weight:660;letter-spacing:0}td.hl{font-weight:620}
-.g2.meta{grid-template-columns:repeat(2,minmax(0,1fr))}#saldi .r:has(.chi){max-height:none}.esito{margin:0 0 4px;font-size:22px;line-height:1.25;font-weight:640;letter-spacing:-.025em}#dbusta p.muted{margin:4px 0 12px}#dbusta .nuovo{margin:0 0 12px}.pers .tx:last-child{margin-bottom:8px}
+.g2.meta{grid-template-columns:repeat(2,minmax(0,1fr))}#hdare{display:block;width:100%;padding-bottom:18px;text-align:left}#hdare .testa{display:flex;justify-content:space-between;align-items:center;padding-bottom:12px}#hdare .testa svg{width:20px;height:20px;color:var(--ink2);flex:none}#hdare .testa b{font-size:17px;font-weight:640;letter-spacing:-.02em}#hdare .due{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}#hdare .due>span+span{border-left:1px solid var(--line);padding-left:16px}#hdare .due b{display:block;margin:2px 0;font-size:22px;font-weight:640;letter-spacing:-.03em}#hdare small{display:block;font-size:13px;line-height:1.45;color:var(--ink2)}#hdare small.neg{color:var(--bad)}@media (hover:hover){#hdare:hover{border-color:var(--line2)}}.esito{margin:0 0 4px;font-size:22px;line-height:1.25;font-weight:640;letter-spacing:-.025em}#dbusta p.muted{margin:4px 0 12px}#dbusta .nuovo{margin:0 0 12px}.pers .tx:last-child{margin-bottom:8px}
 .scorri{overflow-x:auto}
 details>summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;min-height:44px;font-weight:560;color:var(--acctxt);font-size:14.5px}details>summary::-webkit-details-marker{display:none}
 details>summary::after{content:'';width:8px;height:8px;margin-right:4px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .2s}details[open]>summary::after{transform:rotate(-135deg)}
@@ -184,7 +184,7 @@ main section.entra>*{animation:rise .45s var(--ease) both}main section.entra>:nt
   <div class="g2 pari">
     <div class="hero" id="hero"><div class="htop"><div><div class="et" id="hl"></div><div class="num" id="hv"></div><div class="conf" id="hc"></div></div><div class="seg" id="hmodo" role="group" aria-label="Tipo di grafico"></div></div>
       <div class="graf" id="hgw" tabindex="0" role="slider" aria-label="Scegli un giorno del mese"><svg id="hg" aria-hidden="true"></svg></div><div id="hgiorno"></div></div>
-    <div class="col"><div class="col hide" id="alerts"></div><div class="card" id="saldi"></div></div>
+    <div class="col"><button class="card" id="hdare" data-vai="dare"></button><div class="col hide" id="alerts"></div><div class="card" id="saldi"></div></div>
   </div>
   <div class="g2"><div class="card lista"><div class="testa"><h2 id="ultit">Ultime spese</h2><button class="link" id="tutte">Vedi tutte</button></div><div id="ultime"></div></div>
     <div class="card" id="hcat"></div></div>
@@ -236,7 +236,7 @@ main section.entra>*{animation:rise .45s var(--ease) both}main section.entra>:nt
     <p style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><b>Conta i movimenti dal</b> <input type="date" id="inizio" aria-label="Conta i movimenti dal"> <span class="muted">quelli precedenti vengono ignorati</span></p>
     <div class="azioni"><button class="g" id="bk">Scarica backup</button><label class="g">Ripristina backup<input type="file" id="rs" accept=".json" hidden></label><button class="g" id="csv">Esporta movimenti (Excel/CSV)</button><button class="g" id="ics">Promemoria per il calendario</button></div>
     <h3>Cancellare</h3><div class="azioni"><button class="g neg" id="wipe">Cancella tutti i dati…</button></div></details>
-  <p class="muted" style="text-align:center;margin:0">Versione 1.4.0</p>
+  <p class="muted" style="text-align:center;margin:0">Versione 1.4.1</p>
 </section>
 </div>
 </main>
@@ -1032,10 +1032,9 @@ function avvisi(){const oggi=new Date(),ld=lastData(),A=[],banca=Object.keys(S.s
   return A;}
 function renderMese(){
   const A=avvisi();el('alerts').innerHTML=A.join('');el('alerts').classList.toggle('hide',!A.length);
-  const TF=trasferte(),C=contiOggi(),an=daRiavere(),PP=perPersona().filter(p=>p.n&&Math.abs(p.resta)>0.5),chiSub=PP.map(p=>`<small class="chi">${esc(p.n)}: ${fmt(p.resta)}</small>`).join('');
-  el('saldi').innerHTML=`<div class="testa"><h2>Sui conti</h2>${C.length?`<span class="tot">${fmt(sum(C.map(c=>c[1])))}</span>`:''}</div>`+(C.map(([l,v])=>R1(esc(l),fmt(v))).join('')||'<p class="muted">In attesa dei saldi dalla banca.</p>')+
-    (Math.abs(an)>0.5||PP.length?`<button class="r" data-vai="dare"><span>${an>0?'Anticipi da riavere (fuori dal totale)':'Anticipi ricevuti in più'}${chiSub}</span><span>${fmt(Math.abs(an))}</span></button>`:'')+
-    (TF.attesa>0.5?`<button class="r" data-vai="dare"><span>Trasferte da riavere in busta (fuori dal totale)</span><span>${fmt(TF.attesa)}</span></button>`:'');
+  const TF=trasferte(),C=contiOggi(),an=daRiavere(),PP=perPersona().filter(p=>p.n&&Math.abs(p.resta)>0.5);
+  el('saldi').innerHTML=`<div class="testa"><h2>Sui conti</h2>${C.length?`<span class="tot">${fmt(sum(C.map(c=>c[1])))}</span>`:''}</div>`+(C.map(([l,v])=>R1(esc(l),fmt(v))).join('')||'<p class="muted">In attesa dei saldi dalla banca.</p>');
+  el('hdare').innerHTML=`<span class="testa"><span><b>Da riavere</b><small>Fuori dal totale dei conti</small></span>${SVG(PA.dx)}</span><span class="due"><span><span class="et">${an<-0.005?'Anticipi in più':'Anticipi'}</span><b>${fmt(Math.abs(an))}</b>${PP.map(p=>`<small>${esc(p.n)}: ${fmt(p.resta)}</small>`).join('')||`<small>${Math.abs(an)>0.005?'senza nome':'nessuno ti deve soldi'}</small>`}</span><span><span class="et">Trasferte</span><b>${fmt(TF.attesa)}</b><small class="${TF.tardi>0.5?'neg':''}">${TF.tardi>0.5?`mancano ${fmt(TF.tardi)}`:TF.attesa>0.005?'arrivano in busta paga':'niente in attesa'}</small></span></span>`;
   renderHero();renderUltime();
   el('hcat').innerHTML=`<div class="testa" style="align-items:center;padding-bottom:4px"><h2>Dove vanno</h2><button class="link" data-vai="riep">Apri Analisi</button></div>`+elencoCat(perCat(speseDi(ymOggi())).slice(0,6),null,'hc');}
 
