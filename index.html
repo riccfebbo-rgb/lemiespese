@@ -101,6 +101,7 @@ input,select{background:var(--bg);border:1px solid var(--line2);border-radius:14
 input[type=file]{min-height:0}
 table{border-collapse:collapse;width:100%;font-size:14px}th,td{padding:10px 6px;border-top:1px solid var(--line);text-align:right;white-space:nowrap}tr:first-child>*{border-top:0}th{color:var(--ink2);font-weight:560;font-size:13px}td:first-child,th:first-child{text-align:left;padding-left:0}
 tr.tot td{font-size:14px;font-weight:660;letter-spacing:0}td.hl{font-weight:620}
+.g2.meta{grid-template-columns:repeat(2,minmax(0,1fr))}#saldi .r:has(.chi){max-height:none}.esito{margin:0 0 4px;font-size:22px;line-height:1.25;font-weight:640;letter-spacing:-.025em}#dbusta p.muted{margin:4px 0 12px}#dbusta .nuovo{margin:0 0 12px}.pers .tx:last-child{margin-bottom:8px}
 .scorri{overflow-x:auto}
 details>summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;min-height:44px;font-weight:560;color:var(--acctxt);font-size:14.5px}details>summary::-webkit-details-marker{display:none}
 details>summary::after{content:'';width:8px;height:8px;margin-right:4px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .2s}details[open]>summary::after{transform:rotate(-135deg)}
@@ -146,7 +147,7 @@ main section.entra>*{animation:rise .45s var(--ease) both}main section.entra>:nt
  .num{font-size:68px}.num small{font-size:35px}.num.m{font-size:52px}.num.m small{font-size:29px}.et,.conf{font-size:17px}
  .r{font-size:16.5px;padding:14px 0}.tx b,.cat .nm,.cat .im{font-size:16.5px}.tx small{font-size:14px}.tx{min-height:66px}.card h2{font-size:19px}.g1 h2{font-size:16px}#top h1{font-size:28px}.tot{font-size:26px}
 }
-@media (max-width:1000px){.g2{grid-template-columns:minmax(0,1fr)}#mlato .solo-pc{display:none}#hgiorno.on{display:block;margin-top:10px}#mlato{padding:14px 20px}}
+@media (max-width:1000px){.g2,.g2.meta{grid-template-columns:minmax(0,1fr)}#mlato .solo-pc{display:none}#hgiorno.on{display:block;margin-top:10px}#mlato{padding:14px 20px}}
 @media (max-width:820px){
  #side{display:none}main{margin-left:0}
  #top{padding:calc(18px + env(safe-area-inset-top)) 16px 14px}
@@ -204,6 +205,10 @@ main section.entra>*{animation:rise .45s var(--ease) both}main section.entra>:nt
   <div class="g2"><div class="card" id="acat"></div><div class="col" id="alato"></div></div>
 </section>
 
+<section id="v-dare" class="hide">
+  <div class="g2 meta"><div class="col"><div class="hero" id="dtot"></div><div class="card" id="dpers"></div></div><div class="col"><div class="card" id="dbusta"></div><div class="card" id="dtra"></div></div></div>
+</section>
+
 <section id="v-pat" class="hide">
   <div class="g2 pari"><div class="hero" id="ptot"></div><div class="card" id="pdiv"></div></div>
   <div class="card" id="petf"></div>
@@ -231,15 +236,13 @@ main section.entra>*{animation:rise .45s var(--ease) both}main section.entra>:nt
     <p style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><b>Conta i movimenti dal</b> <input type="date" id="inizio" aria-label="Conta i movimenti dal"> <span class="muted">quelli precedenti vengono ignorati</span></p>
     <div class="azioni"><button class="g" id="bk">Scarica backup</button><label class="g">Ripristina backup<input type="file" id="rs" accept=".json" hidden></label><button class="g" id="csv">Esporta movimenti (Excel/CSV)</button><button class="g" id="ics">Promemoria per il calendario</button></div>
     <h3>Cancellare</h3><div class="azioni"><button class="g neg" id="wipe">Cancella tutti i dati…</button></div></details>
-  <p class="muted" style="text-align:center;margin:0">Versione 1.3.0</p>
+  <p class="muted" style="text-align:center;margin:0">Versione 1.4.0</p>
 </section>
 </div>
 </main>
 <div id="tip" role="status"></div>
 <dialog id="mdlg" aria-labelledby="mtitle"><div class="muted" id="msub"></div><h2 id="mtitle" tabindex="-1" autofocus style="margin-top:2px;outline:0"></h2><div class="sheet-amt" id="mamt"></div><div class="muted" id="mref"></div><div id="mimpw" class="hide"><label for="mimp">Cambia importo (€)</label><div class="nuovo" style="margin-top:0"><input id="mimp" inputmode="decimal" autocomplete="off" aria-describedby="mno"><button class="b" id="mimpok">Salva</button></div></div><p class="neg" id="mno" role="alert"></p><div id="mscelte"></div><p class="muted" id="mnota"></p>
   <div class="row"><button class="g neg" id="mdel">Elimina</button><button class="g" id="mchiudi">Chiudi</button></div></dialog>
-<dialog id="pdlg" aria-labelledby="ptit"><h2 id="ptit">Anticipi da riavere</h2><div class="sheet-amt" id="pquanto"></div><div id="plista"></div><p class="muted" style="margin:14px 0 0;font-size:13px">Se te li ridanno con un bonifico, apri quel movimento, scegli "Rimborso di un anticipo" e poi il nome.</p>
-  <div class="row"><button class="g" id="ptutti">Vedi i movimenti</button><button class="g" id="pchiudi">Chiudi</button></div></dialog>
 <dialog id="wdlg" aria-labelledby="wtit"><form method="dialog"><h2 id="wtit">Cancellare tutti i dati?</h2>
   <p>Spariscono i movimenti, le buste paga e gli acquisti ETF, <b>anche dagli altri dispositivi</b>. Restano le impostazioni e il valore dei tuoi investimenti.</p>
   <div class="azioni"><button type="button" class="g" id="wbk">Scarica prima un backup</button></div>
@@ -651,11 +654,11 @@ function msg(t){const d=document.createElement('div');d.className='msg';d.textCo
 pdfjsLib.GlobalWorkerOptions.workerSrc=URL.createObjectURL(new Blob([Uint8Array.from(atob(WORKER_B64),c=>c.charCodeAt(0))],{type:'text/javascript'}));
 async function readPdf(buf){const doc=await pdfjsLib.getDocument({data:buf}).promise;const pages=[];
   for(let p=1;p<=doc.numPages;p++){const pg=await doc.getPage(p);const tc=await pg.getTextContent();pages.push(tc.items.map(i=>({str:i.str,x:i.transform[4],y:i.transform[5],w:i.width})));}return lineify(pages);}
-async function handleFiles(files){const out=[],bad=[],note=t=>out.push(t),n0=[S.mov.length,S.buste.length,(S.etf||[]).length];
+async function handleFiles(files){let esito=false;const out=[],bad=[],note=t=>out.push(t),n0=[S.mov.length,S.buste.length,(S.etf||[]).length];
   for(const f of files){
     try{
       const L=await readPdf(new Uint8Array(await f.arrayBuffer())); const k=detect(L);
-      if(k==='busta'){const b=parseBusta(L);S.eliminati=(S.eliminati||[]).filter(x=>x!=='busta|'+b.anno+'-'+b.mese);S.buste=S.buste.filter(x=>!(x.anno===b.anno&&x.mese===b.mese));S.buste.push(b);note(`${f.name}: busta paga di ${MESI[b.mese-1]} ${b.anno} caricata (netto ${fmt(b.netto)}).`);}
+      if(k==='busta'){const b=parseBusta(L);S.eliminati=(S.eliminati||[]).filter(x=>x!=='busta|'+b.anno+'-'+b.mese);S.buste=S.buste.filter(x=>!(x.anno===b.anno&&x.mese===b.mese));S.buste.push(b);note(`Busta paga di ${MESI[b.mese-1].toLowerCase()} ${b.anno} caricata: netto ${fmt(b.netto)}, di cui ${fmt(b.rimborsi)} di trasferte.`);if(valutaDi(b)>=INIZIO())esito=true;}
       else if(k==='revolut'||k==='isy'){const tx=k==='revolut'?parseRevolut(L):parseIsy(L);const ids=new Set(S.mov.map(m=>m.id));let n=0;
         let old=0;for(const t of tx){if(t.data<INIZIO()){old++;continue;}if(ids.has(t.id)||S.mov.some(x=>x.fonte==='banca'&&isDupe(t,x)))continue;S.mov.push(t);n++;}
         note(`${f.name}: ${tx.length} movimenti letti, ${n} nuovi${tx.length-n-old?`, ${tx.length-n-old} già presenti`:''}${old?`, ${old} prima del ${INIZIO().split('-').reverse().join('/')} ignorati`:''}.`);}
@@ -665,7 +668,7 @@ async function handleFiles(files){const out=[],bad=[],note=t=>out.push(t),n0=[S.
       else bad.push(`${f.name}: non riconosco questo PDF. Accetto buste paga, estratti Revolut, "Lista movimenti" isybank e conferme di acquisto Trade Republic.`);
     }catch(e){console.error(e);bad.push(`${f.name}: errore nella lettura (${e.message}).`);}
   }
-  S.mov.sort((a,b)=>a.data<b.data?-1:1);save();render();
+  S.mov.sort((a,b)=>a.data<b.data?-1:1);save();render();if(esito&&trasferte().V.length)go('dare');
   if(out.length<=2)out.forEach(t=>msg(t));
   else{const d=[S.mov.length-n0[0],S.buste.length-n0[1],(S.etf||[]).length-n0[2]];const p=[];if(d[1]>0)p.push(d[1]+(d[1]===1?' busta paga':' buste paga'));if(d[0]>0)p.push(d[0]+' movimenti nuovi');if(d[2]>0)p.push(d[2]+(d[2]===1?' acquisto ETF':' acquisti ETF'));
     msg(`Caricati ${out.length} PDF: ${p.length?p.join(', '):'nessun dato nuovo (erano già tutti caricati)'}.`);}
@@ -819,7 +822,7 @@ const nomeDi=m=>m.manuale?m.desc.replace(/ \(rimborso\)$/,''):nome(m.desc);
 function rigaMov(m,conData){const c=cls(m),g=gruppo(c),t=iso(new Date()),ie=new Date();ie.setDate(ie.getDate()-1);
   const d=m.data===t?'oggi':m.data===iso(ie)?'ieri':new Date(m.data+'T12:00').toLocaleDateString('it-IT',{weekday:'short',day:'numeric'});
   const chi=chiDi(m,c),cat=chi?(g==='Entrate'?'Rimborso da ':'Anticipo per ')+chi:c.categoria===AN&&g==='Entrate'?'Rimborso di un anticipo':corto(c.categoria||(c.tipo==='Giroconto'?'Spostamento':c.tipo==='Entrata extra'?'Altra entrata':c.tipo==='Spesa'?'Senza categoria':c.tipo));
-  const su=resi().su.get(m.id)||0,rg=regaloDi(m,c),nota=rg?fmt(rg)+' regalo':g==='Spese'&&m.importo>0?'reso':su?(peso(m)<0.005?'rimborsato':'rimborsati '+fmt(su)):m.sospeso?'in sospeso':c.tipo==='Casa comune'?'carta comune':g==='Spese'&&c.categoria===AN?(chi&&restaDi(chi)<0.005?'ridati':'da riavere'):g==='Spese'&&c.categoria===TR?'rimborsata in busta':'';
+  const su=resi().su.get(m.id)||0,rg=regaloDi(m,c),nota=rg?fmt(rg)+' regalo':g==='Spese'&&m.importo>0?'reso':su?(peso(m)<0.005?'rimborsato':'rimborsati '+fmt(su)):m.sospeso?'in sospeso':c.tipo==='Casa comune'?'carta comune':g==='Spese'&&c.categoria===AN?(chi&&restaDi(chi)<0.005?'ridati':'da riavere'):g==='Spese'&&c.categoria===TR?(trasferte().A.some(x=>x.m.id===m.id)?'da riavere':'rimborsata'):'';
   const dove=m.carta?scopo(m):m.conto,v=g==='Spese'?-m.importo:m.importo;
   return `<button class="tx" data-id="${esc(m.id)}"><span class="ic" ${tinta(c)}>${icona(c)}</span><span class="t"><b>${esc(nomeDi(m))}</b><small>${esc([conData?d:'',conData?cat[0].toLowerCase()+cat.slice(1):cat,dove===cat||chi&&dove==='Anticipi'?'':dove].filter(Boolean).join(', '))}</small></span><span class="a ${g==='Spostamenti'?'gc':''}"><b class="${g==='Entrate'||nota==='reso'?'pos':''}">${g==='Entrate'||nota==='reso'?'+':''}${fmt(g==='Spostamenti'||nota==='reso'?Math.abs(v):v)}</b>${nota?`<small>${nota}</small>`:''}</span></button>`;}
 function contiOggi(){const SB=S.saldiBanca||{},R=saldiCalcolati().map(r=>SB[r.k]&&SB[r.k].importo!=null?{...r,calc:+SB[r.k].importo}:r).filter(r=>r.calc!=null).map(r=>[r.l.replace('Conto ',''),r.calc]);
@@ -885,11 +888,57 @@ function bonificiDaConfermare(){const D=perPersona().filter(p=>p.n&&p.resta>0.00
   return out;}
 function confermaBonifico(id,n,chiudi){const m=S.mov.find(x=>x.id===id);if(!m)return;if(!(debitoSenza(n,m)>0.005)){msg(`${n} non ti deve più niente.`);render();return;}
   m.manTipo='Entrata extra';m.manCat=AN;m.reso='';S.modificato=new Date().toISOString();segnaChi(m,n,chiudi);}
-function apriPersone(){const P=perPersona(),pari=P.filter(p=>p.n&&Math.abs(p.resta)<0.005),t=daRiavere();
-  el('ptit').textContent=t<-0.005?'Anticipi ricevuti in più':'Anticipi da riavere';el('pquanto').textContent=fmt(Math.abs(t));
-  el('plista').innerHTML=P.filter(p=>!pari.includes(p)).map(p=>`<details class="pers"><summary><span><b>${p.n?esc(p.n):'Senza nome'}</b><small>${!p.n?'Tocca e scegli di chi sono':p.resta<0?'soldi ricevuti senza nome':p.reso>0.005?`ridati ${fmt(p.reso)} su ${fmt(p.dato)}`:'non ha ancora ridato niente'}</small></span><b>${fmt(Math.abs(p.resta))}</b></summary>${p.mov.slice().reverse().map(m=>rigaMov(m,true)).join('')}${p.n&&p.resta>0?`<button class="b az" data-reso="${esc(p.n)}">Mi ha dato i contanti</button>${ultimoReso(p)?` <button class="g az" data-chiudi="${esc(p.n)}">${esc(fmt(p.resta))} a carico mio</button>`:''}`:''}</details>`).join('')+
-    (pari.length?`<p class="muted" style="margin:12px 0 0">In pari: ${pari.map(p=>esc(p.n)).join(', ')}</p>`:'');
-  if(!el('pdlg').open)el('pdlg').showModal();el('pdlg').scrollTop=0;}
+// ---- trasferte: la busta dà solo cifre, non le spese a cui si riferiscono. Ogni rimborso si toglie dalle spese più vecchie; quello che resta
+// scoperto fino al giorno indicato da lui (b.fino, l'ultimo delle note spese rimborsate) manca davvero.
+// Le buste di prima della data d'inizio riguardano spese che l'app non conosce: non si contano.
+const BUSTE_ATTESA=3; // dalle buste del 2026: il rimborso può saltare un mese, solo dopo tre buste manca davvero
+const valutaDi=b=>b.valuta||b.anno+'-'+p2(b.mese)+'-27',ymB=b=>b.anno+'-'+p2(b.mese);
+let _tr={};
+function trasferte(){const k=JSON.stringify([S.buste,S.cfg.trasfPrima]);if(_tr.s!==S||_tr.n!==S.mov.length||_tr.b!==k||_tr.t!==S.modificato)_tr={s:S,n:S.mov.length,b:k,t:S.modificato,r:trasferte0()};return _tr.r;}
+function trasferte0(){const V=[],R=resi();let credito=0;
+  for(const m of S.mov){if(m.abbuono||R.di.has(m.id))continue;const c=cls(m);if(c.tipo!=='Spesa'||c.categoria!==TR)continue;const v=peso(m);if(v>0.004)V.push({m,v,resta:v,ym:m.data.slice(0,7)});else credito-=v;}
+  const copri=(q,fino)=>{for(const t of V){if(q<0.005)break;if(t.m.data>fino||t.resta<0.005)continue;const x=Math.min(q,t.resta);t.resta=Math.round((t.resta-x)*100)/100;q-=x;}return Math.round(q*100)/100;};
+  if(credito>0.004)copri(credito,'9999');
+  const B=S.buste.filter(b=>valutaDi(b)>=INIZIO()).sort((a,b)=>ymB(a)<ymB(b)?-1:1),noto=S.cfg.trasfPrima!=null,prima0=+S.cfg.trasfPrima||0;let prima=prima0;
+  const buste=B.map(b=>{const x=Math.min(prima,b.rimborsi);prima=Math.round((prima-x)*100)/100;const q=copri(b.rimborsi-x,valutaDi(b));return {b,vecchie:x,avanzo:q};});
+  const dopo=ym=>B.filter(b=>ymB(b)>ym).length,buco=ym=>{const u=B.length?ymB(B[B.length-1]):'';for(let k=ymPiu(ym,1);k<u;k=ymPiu(k,1))if(mancaBusta(k))return k;return '';};
+  const A=V.filter(t=>t.resta>0.005);fino=B.reduce((a,b)=>b.fino>a?b.fino:a,'');A.forEach(t=>{t.tardi=t.m.data<=fino||dopo(t.ym)>=BUSTE_ATTESA&&!buco(t.ym);});
+  const primoYm=INIZIO().slice(0,7),primaTardi=prima>0.005&&(!!fino||dopo(primoYm)>=BUSTE_ATTESA&&!buco(primoYm)),T=A.filter(t=>t.tardi),att=Math.round((sum(A.map(t=>t.resta))+prima)*100)/100,al=T.length?T[T.length-1].m.data>fino?T[T.length-1].m.data:fino:fino,
+    // il giorno che torna con le cifre: l'ultimo prima della prima spesa scoperta
+    U=B[B.length-1],sc=V.find(t=>t.resta>0.005&&(!U||t.m.data<=valutaDi(U))),cop=V.filter(t=>U&&t.m.data<=valutaDi(U)&&(!sc||t.m.data<sc.m.data)).pop();
+  return {V,A,buste,prima,primaTardi,noto,attesa:att,tardi:Math.round((sum(T.map(t=>t.resta))+(primaTardi?prima:0))*100)/100,fino,al,stima:cop?cop.m.data:'',speseAl:Math.round((prima0+sum(V.filter(t=>t.m.data<=al).map(t=>t.v)))*100)/100,buco:V.length?buco(primoYm):''};}
+const dataB=d=>{const g=+d.slice(8);return `${g} ${meseNome(d.slice(0,7))}`;};
+const alG=d=>(/^(8|11)$/.test(+d.slice(8))?"all'":'al ')+dataB(d);
+// da quando una persona deve dei soldi: gli anticipi già ridati per intero escono, poi si tolgono i più vecchi
+function daQuando(p){const R=resi(),A=p.mov.filter(m=>m.importo<0&&!m.abbuono).map(m=>({d:m.data,v:-m.importo-(R.su.get(m.id)||0)})).sort((a,b)=>a.d<b.d?-1:1);let q=0;
+  for(const m of p.mov.filter(m=>m.importo>0)){const v=m.importo-regaloDi(m)+aCaricoDi(m),i=A.findIndex(a=>a.d<=m.data&&Math.abs(a.v-v)<0.005);if(i>=0)A.splice(i,1);else q+=v;}
+  for(const a of A){if(a.v>q+0.005)return a.d;q-=a.v;}return '';}
+const fa=d=>{const g=Math.round((Date.parse(iso(new Date()))-Date.parse(d))/864e5);return g<1?'da oggi':g===1?'da ieri':g<60?`da ${g} giorni`:`da ${Math.round(g/30.4)} mesi`;};
+const DA=new Set(); // righe aperte: restano aperte quando la pagina si ridisegna
+const riga3=(k,tit,sub,v,dentro,x='')=>`<details class="pers" data-da="${esc(k)}" ${DA.has(k)?'open':''}><summary><span><b>${tit}</b><small class="${x}">${sub}</small></span><b>${v}</b></summary>${dentro}</details>`;
+function renderDare(){const P=perPersona(),pari=P.filter(p=>p.n&&Math.abs(p.resta)<0.005),aperti=P.filter(p=>!pari.includes(p)),an=daRiavere(),t=trasferte(),oggi=ymOggi();
+  el('dtot').innerHTML=`<div class="et">Ti devono ancora</div><div class="num m">${grande(an+t.attesa)}</div><div class="conf" style="min-height:0;padding-bottom:12px">Sono soldi fuori dal patrimonio e dal totale dei conti.</div>${R1('Da persone',fmt(an))}${R1("Dall'azienda, in busta paga",fmt(t.attesa))}`;
+  // controllo della busta
+  const U=t.buste[t.buste.length-1],nb=U&&meseNome(ymB(U.b));let h='<div class="testa"><h2>Controllo delle trasferte</h2></div>';
+  if(!U)h+=`<p class="esito">Parte dalla prossima busta paga</p><p class="muted">Quando la carichi, qui vedi se l'azienda ti ha rimborsato tutto. Le buste di prima del ${dataB(INIZIO())} riguardano spese che l'app non ha.</p>`;
+  else if(t.buco)h+=`<p class="esito">Manca la busta di ${meseNome(t.buco)}</p><p class="muted">Caricala e il controllo riparte.</p><div class="azioni" style="margin:0 0 12px"><label class="b" for="file">Scegli il PDF</label></div>`;
+  else if(!t.noto&&t.buste.length<=BUSTE_ATTESA)h+=`<p class="esito">Serve una cifra</p><p class="muted">Quanto ti doveva l'azienda per trasferte di prima del ${dataB(INIZIO())}? L'app non ha quelle spese e questa busta può comprenderle. Se non ti doveva niente, scrivi 0.</p><div class="nuovo"><input id="dprima" inputmode="decimal" placeholder="0,00" aria-label="Quanto ti doveva l'azienda"><button class="b" data-prima>Salva</button></div>`;
+  else{const chiede=U.b.rimborsi>0.005,dato=U.b.fino;
+    if(t.tardi>0.005)h+=`<p class="esito neg">Mancano ${fmt(t.tardi)}</p><p class="muted">Fino ${alG(t.al)} hai pagato ${fmt(t.speseAl)} di trasferte e te ne hanno ridati ${fmt(t.speseAl-t.tardi)}. Chiedi all'azienda.</p>`;
+    else if(dato)h+=`<p class="esito pos">Ti hanno rimborsato tutto</p><p class="muted">Fino ${alG(dato)} non manca niente.${t.attesa>0.005?` I ${fmt(t.attesa)} dei giorni dopo arrivano con le prossime buste.`:''}</p>`;
+    else if(chiede)h+=`<p class="esito">Fino a che giorno arriva la busta di ${nb}?</p><p class="muted">Scrivi l'ultimo giorno delle note spese rimborsate e l'app ti dice se manca qualcosa.${t.stima?` Dalle cifre sembra fino ${alG(t.stima)}.`:''}</p>`;
+    else h+=`<p class="esito">Nessun rimborso a ${nb}</p><p class="muted">${t.attesa>0.005?`Restano ${fmt(t.attesa)}: di solito arrivano con le buste dopo.`:'Non ci sono trasferte in attesa.'}</p>`;
+    if(chiede)h+=`${dato||t.tardi>0.005?`<label for="dfino" class="muted" style="display:block;margin-bottom:6px">La busta di ${nb} arriva fino al</label>`:''}<div class="nuovo"><input type="date" id="dfino" aria-label="Ultimo giorno rimborsato" value="${dato||t.stima}" max="${valutaDi(U.b)}"><button class="${dato?'g':'b'}" data-fino="${ymB(U.b)}">${dato?'Cambia':'Controlla'}</button></div>`;}
+  h+=t.buste.slice(-3).reverse().map(x=>R1(`Busta di ${meseNome(ymB(x.b))}${x.vecchie>0.005?`<small class="chi">di cui ${fmt(x.vecchie)} per spese di prima del ${dataB(INIZIO())}</small>`:''}${x.avanzo>0.005?`<small class="chi">${fmt(x.avanzo)} oltre le spese registrate</small>`:''}`,x.b.rimborsi>0.005?'+'+fmt(x.b.rimborsi):'nessun rimborso')).join('');
+  el('dbusta').innerHTML=h;
+  el('dpers').innerHTML=`<div class="testa"><h2>Persone</h2>${an>0.005?`<span class="tot">${fmt(an)}</span>`:''}</div>`+aperti.map(p=>{const d=p.n&&p.resta>0?daQuando(p):'';return riga3('p|'+chiave(p.n),p.n?esc(p.n):'Senza nome',!p.n?'Tocca e scegli di chi sono':[d&&fa(d),p.reso>0.005?`ridati ${fmt(p.reso)} su ${fmt(p.dato)}`:''].filter(Boolean).join(', '),fmt(Math.abs(p.resta)),
+    p.mov.slice().reverse().map(m=>rigaMov(m,true)).join('')+(p.n&&p.resta>0?`<button class="b az" data-reso="${esc(p.n)}">Mi ha dato i contanti</button>${ultimoReso(p)?` <button class="g az" data-chiudi="${esc(p.n)}">${esc(fmt(p.resta))} a carico mio</button>`:''}`:''));}).join('')+
+    (aperti.length?'':'<p class="muted">Nessuno ti deve soldi.</p>')+(pari.length?`<p class="muted" style="margin:0;padding:12px 0;border-top:1px solid var(--line)">In pari: ${pari.map(p=>esc(p.n)).join(', ')}</p>`:'');
+  const M=[...new Set(t.A.map(x=>x.ym))];
+  el('dtra').innerHTML=`<div class="testa"><h2>Trasferte</h2>${t.attesa>0.005?`<span class="tot">${fmt(t.attesa)}</span>`:''}</div>`+(t.prima>0.005?R1(`Di prima del ${dataB(INIZIO())}`,fmt(t.prima)):'')+
+    M.map(k=>{const X=t.A.filter(x=>x.ym===k),tardi=X.some(x=>x.tardi),par=X.find(x=>x.resta<x.v-0.005);return riga3('t|'+k,Cap(meseNome(k))+(k.slice(0,4)!==oggi.slice(0,4)?' '+k.slice(0,4):''),tardi?'Doveva già arrivare':`${X.length===1?'1 spesa':X.length+' spese'} in attesa`,fmt(sum(X.map(x=>x.resta))),X.slice().reverse().map(x=>rigaMov(x.m,true)).join('')+(par?`<p class="muted" style="margin:0 0 10px">${esc(nomeDi(par.m))} è coperta solo in parte: mancano ${fmt(par.resta)}.</p>`:''),tardi?'neg':'');}).join('')+
+    (t.attesa>0.005?'<p class="muted" style="margin:0;padding:12px 0;border-top:1px solid var(--line)">La busta dà solo un totale: l\'app lo toglie dalle spese più vecchie. Se una spesa non era di lavoro, toccala e cambia categoria.</p>':'<p class="muted">Nessuna trasferta in attesa.</p>');}
+document.addEventListener('toggle',e=>{const k=e.target.dataset&&e.target.dataset.da;if(k!=null)DA[e.target.open?'add':'delete'](k);},true);
 const R1=(l,v,x='')=>`<div class="r ${x}"><span>${l}</span><span>${v}</span></div>`;
 
 // ---------- Home
@@ -972,8 +1021,7 @@ function avvisi(){const oggi=new Date(),ld=lastData(),A=[],banca=Object.keys(S.s
     a(nuovo?`Abbonamento nuovo: ${n}, ${v}`:`${n} è aumentato: ${v}`,nuovo?(ripete?'Lo paghi da due mesi, prima non c\'era.':`Pagato ${quando}, prima non c'era.`):`Prima pagavi ${esc(fmt(prima))}: sono ${esc(fmt((-m.importo-prima)*(annuale?1:12)))} in più all'anno.`,`<div class="scelte"><button class="g" data-abb="${esc(m.id)}">Ho visto</button><button class="g" data-apm="${esc(m.id)}">Apri</button></div>`);});
   {const y=oggi.getFullYear()-1;if(oggi.getMonth()===0&&intero(y+'-01')&&!mancaBusta(y+'-12')&&+S.cfg.reportFatto!==y)a(`Il report del ${y} è pronto`,'Entrate, spese per categoria e soldi messi da parte.',`<button class="b" data-report="${y}">Scarica</button>`);}
   const ct=contantiInTasca();if(ct<-0.5)a(`Hai versato ${esc(fmt(-ct))} in contanti`,`Non risulta da dove arrivano. Li avevi già prima del ${INIZIO().split('-').reverse().join('/')} o te li hanno dati?`,`<button class="g" data-ctgia="${(-ct).toFixed(2)}">Li avevo già</button><button class="g" data-ctfix="${(-ct).toFixed(2)}">Me li hanno dati</button>`);
-  const Y=[...new Set(S.mov.map(m=>+m.data.slice(0,4)).concat(S.buste.map(b=>b.anno)))].flatMap(y=>compute(y).M),tr=sum(Y.map(m=>m.tr))-sum(Y.map(m=>m.rimbT));
-  if(tr>100)a(`Trasferte da rimborsare: ${esc(fmt(tr))}`,'Di solito arrivano in busta dopo 1 o 2 mesi.');
+  {const t=trasferte();if(t.tardi>0.5)a(`Mancano ${esc(fmt(t.tardi))} di trasferte`,`Fino ${alG(t.al)} hai pagato ${esc(fmt(t.speseAl))}, te ne hanno ridati ${esc(fmt(t.speseAl-t.tardi))}.`,'<button class="b" data-vai="dare">Controlla</button>');}
   const sn=S.mov.filter(m=>{const c=cls(m);return c.categoria===AN&&(c.tipo==='Spesa'&&m.importo<0||c.tipo==='Entrata extra')&&!chiDi(m,c);});
   if(sn.length){const m=sn[sn.length-1],v=esc(nomeDi(m))+', '+esc(fmt(Math.abs(m.importo)));a(m.importo<0?'Chi deve ridarti questi soldi?':'Chi ti ha ridato questi soldi?',v+(sn.length>1?`. Senza nome in tutto: ${sn.length}`:''),`<button class="b" data-apm="${esc(m.id)}">Segna il nome</button>`);}
   {const B=bonificiDaConfermare();if(B.length){const {m,da,sicuro,nomi}=B[0],p=nomi[0],g=+m.data.slice(8),quando=`${g===8||g===11?"dell'":'del '}${g} ${meseNome(m.data.slice(0,7))}`,ec=sicuro?eccesso(p.n,m.importo,m):0,altri=B.length>1?` Altri da confermare: ${B.length-1}.`:'';
@@ -984,9 +1032,10 @@ function avvisi(){const oggi=new Date(),ld=lastData(),A=[],banca=Object.keys(S.s
   return A;}
 function renderMese(){
   const A=avvisi();el('alerts').innerHTML=A.join('');el('alerts').classList.toggle('hide',!A.length);
-  const C=contiOggi(),an=daRiavere(),PP=perPersona().filter(p=>p.n&&Math.abs(p.resta)>0.5),chiSub=PP.map(p=>`<small class="chi">${esc(p.n)}: ${fmt(p.resta)}</small>`).join('');
+  const TF=trasferte(),C=contiOggi(),an=daRiavere(),PP=perPersona().filter(p=>p.n&&Math.abs(p.resta)>0.5),chiSub=PP.map(p=>`<small class="chi">${esc(p.n)}: ${fmt(p.resta)}</small>`).join('');
   el('saldi').innerHTML=`<div class="testa"><h2>Sui conti</h2>${C.length?`<span class="tot">${fmt(sum(C.map(c=>c[1])))}</span>`:''}</div>`+(C.map(([l,v])=>R1(esc(l),fmt(v))).join('')||'<p class="muted">In attesa dei saldi dalla banca.</p>')+
-    (Math.abs(an)>0.5||PP.length?`<button class="r" data-vedian><span>${an>0?'Anticipi da riavere (fuori dal totale)':'Anticipi ricevuti in più'}${chiSub}</span><span>${fmt(Math.abs(an))}</span></button>`:'');
+    (Math.abs(an)>0.5||PP.length?`<button class="r" data-vai="dare"><span>${an>0?'Anticipi da riavere (fuori dal totale)':'Anticipi ricevuti in più'}${chiSub}</span><span>${fmt(Math.abs(an))}</span></button>`:'')+
+    (TF.attesa>0.5?`<button class="r" data-vai="dare"><span>Trasferte da riavere in busta (fuori dal totale)</span><span>${fmt(TF.attesa)}</span></button>`:'');
   renderHero();renderUltime();
   el('hcat').innerHTML=`<div class="testa" style="align-items:center;padding-bottom:4px"><h2>Dove vanno</h2><button class="link" data-vai="riep">Apri Analisi</button></div>`+elencoCat(perCat(speseDi(ymOggi())).slice(0,6),null,'hc');}
 
@@ -1020,7 +1069,6 @@ document.addEventListener('click',e=>{const t=e.target,x=t.closest('.tx');if(x&&
   if(t.closest('[data-chiudig]'))apriGiorno(null);
   const hc=t.closest('[data-hc]');if(hc){FA.modo='mese';FA.ym=ymOggi();FA.aperta=hc.dataset.hc;go('riep');}
   const fc=t.closest('[data-fc]');if(fc){const q=corto(fc.dataset.fc);FM.q=FM.q===q?'':q;el('fq').value=FM.q;renderMov();}
-  if(t.closest('[data-vedian]'))apriPersone();
   const bo=t.closest('[data-bon]');if(bo){if(bo.dataset.chi)confermaBonifico(bo.dataset.bon,bo.dataset.chi,bo.dataset.ab?bo.dataset.ab==='1':null);else{const m=S.mov.find(x=>x.id===bo.dataset.bon);if(m){m.nonRimborso=true;save();render();msg('Va bene, resta tra le altre entrate.');}}return;}
   const ab=t.closest('[data-abb]');if(ab){const m=S.mov.find(x=>x.id===ab.dataset.abb);if(m){m.abbVisto=true;save();render();}return;}
   const rp=t.closest('[data-report]');if(rp)return scaricaReport(+rp.dataset.report);
@@ -1074,10 +1122,11 @@ el('mscelte').onclick=e=>{const b=e.target.closest('[data-s]'),m=movAperto();if(
   el('mdlg').close();msg('Salvato.');};
 el('mdel').onclick=()=>{const m=movAperto();if(!m)return;togliAbbuono(m.id);S.mov=S.mov.filter(x=>x!==m);S.eliminati=S.eliminati||[];S.eliminati.push(m.id);el('mdlg').close();save();render();msg('Movimento eliminato.');};
 el('mchiudi').onclick=()=>el('mdlg').close();
-el('pchiudi').onclick=()=>el('pdlg').close();el('ptutti').onclick=()=>{el('pdlg').close();vaiMov({ym:null,q:'anticip'});};
-el('plista').onclick=e=>{const x=e.target.closest('.tx'),b=e.target.closest('[data-reso]');if(x){el('pdlg').close();apriMov(x.dataset.id);}else if(b){el('pdlg').close();openCash('ricevuto',0,b.dataset.reso);}
+el('v-dare').onclick=e=>{const b=e.target.closest('[data-reso]');if(b)openCash('ricevuto',0,b.dataset.reso);
+  if(e.target.closest('[data-prima]')){const t=el('dprima').value.trim();if(!t)return el('dprima').focus();S.cfg.trasfPrima=eur(t);save();render();return msg('Salvato.');}
+  const f=e.target.closest('[data-fino]');if(f){const v=el('dfino').value,b=S.buste.find(b=>ymB(b)===f.dataset.fino);if(!v||!b)return el('dfino').focus();b.fino=v;save();render();}
   const k=e.target.closest('[data-chiudi]');if(k){if(!k.dataset.ok){k.dataset.ok=1;k.textContent='Tocca ancora per confermare';return;}
-    const p=perPersona().find(x=>x.n===k.dataset.chiudi),u=p&&ultimoReso(p);if(!u||!(p.resta>0))return;mettiACarico(u,p.n,p.resta);save();render();apriPersone();msg(`${fmt(p.resta)} a carico tuo. ${frasePers(p.n)}`);}};
+    const p=perPersona().find(x=>x.n===k.dataset.chiudi),u=p&&ultimoReso(p);if(!u||!(p.resta>0))return;mettiACarico(u,p.n,p.resta);save();render();msg(`${fmt(p.resta)} a carico tuo. ${frasePers(p.n)}`);}};
 document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target===d){const r=d.getBoundingClientRect();if(e.clientY<r.top||e.clientY>r.bottom||e.clientX<r.left||e.clientX>r.right)d.close('cancel');}}));
 
 // ---------- Analisi
@@ -1109,7 +1158,6 @@ function renderAnalisi(){const [lo,hi]=limiti(),anno=FA.modo==='anno';
   if(M.casa||M.comune||S.cfg.casa&&+S.cfg.casa.quota)L+=`<div class="card"><div class="testa"><h2>Casa</h2></div>${R1('Quota versata',fmt(M.casa))}${!anno&&+S.cfg.casa?.quota?R1('Quota fissa',fmt(+S.cfg.casa.quota)):''}${M.comune?R1('Speso con la carta comune',fmt(M.comune)):''}</div>`;
   const car=Object.entries(R.carte).map(([k,a])=>[k==='Nessuna'?'Senza carta':k,anno?sum(a):a[i]]).filter(c=>Math.abs(c[1])>0.005).sort((a,b)=>b[1]-a[1]);
   if(car.length)L+=`<div class="card"><div class="testa"><h2>Per carta</h2></div>${car.map(([k,v])=>R1(esc(k),fmt(v))).join('')}</div>`;
-  if(anno&&(M.tr||M.rimbT||M.an||M.rimbA))L+=`<div class="card"><div class="testa"><h2>Trasferte e anticipi</h2></div>${R1('Trasferte pagate',fmt(M.tr))+R1('Rimborsate in busta',fmt(M.rimbT))+R1('Anticipi pagati',fmt(M.an))+R1('Anticipi rimborsati',fmt(M.rimbA))}</div>`;
   const ric=ricorrenti();L+=`<div class="card"><div class="testa"><h2>Abbonamenti e ricorrenti</h2></div>`+(ric.length?ric.map(r=>`<div class="r"><span>${esc(nome(r.nome))}<br><small class="muted">${fmt0(r.media*12)} l'anno</small></span><span>${fmt(r.media)}</span></div>`).join('')+`<div class="r forte"><span>Totale al mese</span><span>${fmt(sum(ric.map(r=>r.media)))}</span></div>`:'<p class="muted">Compaiono da soli quando un pagamento simile si ripete in due mesi diversi.</p>')+'</div>';
   el('alato').innerHTML=L;}
 // ---- report dell'anno in PDF, scritto qui senza librerie: i dati non escono dal dispositivo
@@ -1190,14 +1238,14 @@ function chiedi(tit,lab,val,ok,del,testo){el('atit').textContent=tit;el('alab').
 el('adlg').addEventListener('close',()=>{const r=el('adlg').returnValue;if(r==='ok'&&chiediOk)chiediOk(el('aval').value);else if(r==='del'&&chiediDel)chiediDel();chiediOk=chiediDel=null;});
 
 // ---------- navigazione
-const VIEWS=[['mese','Home',PA.casa],['mov','Movimenti',PA.lista],['riep','Analisi',PA.graf],['pat','Patrimonio',PA.pat],['imp','Impostazioni']];
-{const nv=VIEWS.slice(0,4).map(([k,l,d])=>`<button class="nv" data-v="${k}">${SVG(d)}<span>${l}</span></button>`);el('navD').innerHTML=nv.join('');nv.splice(2,0,`<button class="tabadd" aria-label="Aggiungi contanti">${SVG(PA.piu)}</button>`);el('tabs').innerHTML=nv.join('');}
+const VIEWS=[['mese','Home',PA.casa],['mov','Movimenti',PA.lista],['riep','Analisi',PA.graf],['dare','Da riavere',CIC[AN]],['pat','Patrimonio',PA.pat],['imp','Impostazioni']];
+{const nv=VIEWS.slice(0,5).map(([k,l,d])=>`<button class="nv" data-v="${k}">${SVG(d)}<span>${l}</span></button>`);el('navD').innerHTML=nv.join('');nv.splice(3,1);nv.splice(2,0,`<button class="tabadd" aria-label="Aggiungi contanti">${SVG(PA.piu)}</button>`);el('tabs').innerHTML=nv.join('');}
 document.querySelector('.tabadd').onclick=el('sideCash').onclick=()=>openCash('spesa');
 document.querySelectorAll('.nv').forEach(b=>b.onclick=()=>go(b.dataset.v));
 el('gear').onclick=()=>go(VISTA==='imp'?'mese':'imp');
 let VISTA='mese'; // resta su questo dispositivo, non si sincronizza
-function disegna(){({mese:renderMese,mov:renderMov,riep:renderAnalisi,pat:renderPat}[VISTA]||(()=>{}))();}
-function go(v){const oggi=new Date();gGiorno=gSopra=null;zitto();VISTA=v;document.body.className='v-'+v;document.querySelectorAll('.nv').forEach(x=>{const on=x.dataset.v===v;x.classList.toggle('on',on);if(on)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current');});
+function disegna(){({mese:renderMese,mov:renderMov,riep:renderAnalisi,dare:renderDare,pat:renderPat}[VISTA]||(()=>{}))();}
+function go(v){const oggi=new Date();gGiorno=gSopra=null;zitto();VISTA=v;document.body.className='v-'+v;document.querySelectorAll('.nv').forEach(x=>{const on=x.dataset.v===v||v==='dare'&&x.dataset.v==='mese'&&!!x.closest('#tabs');x.classList.toggle('on',on);if(on)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current');});
   VIEWS.forEach(([k])=>{const s=el('v-'+k);s.classList.toggle('hide',k!==v);s.classList.remove('entra');});
   el('ttl').textContent=v==='mese'?Cap(oggi.toLocaleDateString('it-IT',{weekday:innerWidth>820?'long':'short',day:'numeric',month:'long'})):VIEWS.find(x=>x[0]===v)[1];
   if(v==='pat')pSel=null;disegna();el('v-'+v).classList.add('entra');setTimeout(()=>el('v-'+v).classList.remove('entra'),900);scrollTo(0,0);}
