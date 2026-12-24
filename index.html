@@ -95,7 +95,7 @@ button.r{min-height:44px}
 .striscia{display:flex;gap:2px;height:14px;border-radius:99px;overflow:hidden;margin:2px 0 8px}.striscia i{display:block;min-width:4px}
 /* pulsanti, campi, tabelle */
 .b,.g{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:0 18px;border-radius:999px;font-size:14.5px;font-weight:600;cursor:pointer;white-space:nowrap;transition:transform .12s var(--spring)}
-.b{text-decoration:none;border:0;background:var(--btn);color:var(--btnink)}.g{border:1px solid var(--line2);background:var(--card);color:var(--ink);font-weight:560}.b:active,.g:active,.tabadd:active{transform:scale(.96)}
+.b{text-decoration:none;border:0;background:var(--btn);color:var(--btnink)}.g{border:1px solid var(--line2);background:var(--card);color:var(--ink);font-weight:560}.b:active,.g:active,.tabadd:active{transform:scale(.96)}.b:disabled{opacity:.4;cursor:default}
 input,select{background:var(--bg);border:1px solid var(--line2);border-radius:14px;min-height:44px;padding:0 14px;font-size:15px}
 #fq{background:var(--card);border-color:var(--line)}
 input[type=file]{min-height:0}
@@ -212,8 +212,8 @@ main section.entra>*{animation:rise .45s var(--ease) both}main section.entra>:nt
 <section id="v-imp" class="hide">
   <div class="card"><div class="testa"><h2>Aspetto</h2></div><div class="seg" id="tema"><button data-t="auto">Automatico</button><button data-t="light">Chiaro</button><button data-t="dark">Scuro</button></div><p class="muted">"Automatico" segue l'impostazione del telefono o del computer.</p></div>
   <div class="card"><div class="testa"><h2>Blocco all'apertura</h2></div><p class="muted" id="blstat" style="margin-top:0"></p><div class="azioni" id="blset"></div></div>
-  <div class="card"><div class="testa"><h2>Carica documenti</h2></div><div class="drop" id="drop">Buste paga e acquisti Trade Republic in PDF. Puoi caricarne più insieme: i doppioni vengono ignorati.<br><label class="b" for="file" style="margin-top:12px">Scegli i PDF</label></div>
-    <details><summary>Buste paga caricate</summary><div class="scorri"><table id="sbuste"></table></div></details></div>
+  <details class="card" id="impbuste"><summary>Buste paga</summary><p class="muted" style="margin-top:0">A fine mese il pulsante per caricarla compare in Home. Da qui puoi farlo quando vuoi.</p><div class="drop" id="drop"><label class="b" for="file">Scegli i PDF</label></div>
+    <div class="scorri"><table id="sbuste"></table></div></details>
   <details class="card set"><summary>Sincronizzazione tra i dispositivi</summary>
     <p class="muted">I dati vengono salvati in un tuo repository <b>privato</b> su GitHub: ogni modifica arriva da sola sugli altri dispositivi. Da fare una volta per ogni dispositivo. Il codice di accesso si crea <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener" style="color:var(--acctxt)">qui</a>: accesso solo a "lemiespese-dati", permesso Contents → Read and write.</p>
     <table><tr><td>Utente GitHub</td><td><input id="ghu" aria-label="Utente GitHub" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="es. mario-rossi"></td></tr>
@@ -230,8 +230,8 @@ main section.entra>*{animation:rise .45s var(--ease) both}main section.entra>:nt
   <details class="card"><summary>Dati e backup</summary>
     <p style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><b>Conta i movimenti dal</b> <input type="date" id="inizio" aria-label="Conta i movimenti dal"> <span class="muted">quelli precedenti vengono ignorati</span></p>
     <div class="azioni"><button class="g" id="bk">Scarica backup</button><label class="g">Ripristina backup<input type="file" id="rs" accept=".json" hidden></label><button class="g" id="csv">Esporta movimenti (Excel/CSV)</button><button class="g" id="ics">Promemoria per il calendario</button></div>
-    <h3>Cancellare</h3><div class="azioni"><button class="g" id="reset">Ricomincia da zero</button><button class="g" id="svuota">Svuota tutto prima di oggi</button><button class="g" id="wipe">Cancella tutti i movimenti</button></div></details>
-  <p class="muted" style="text-align:center;margin:0">Versione 1.2.1</p>
+    <h3>Cancellare</h3><div class="azioni"><button class="g neg" id="wipe">Cancella tutti i dati…</button></div></details>
+  <p class="muted" style="text-align:center;margin:0">Versione 1.3.0</p>
 </section>
 </div>
 </main>
@@ -240,6 +240,11 @@ main section.entra>*{animation:rise .45s var(--ease) both}main section.entra>:nt
   <div class="row"><button class="g neg" id="mdel">Elimina</button><button class="g" id="mchiudi">Chiudi</button></div></dialog>
 <dialog id="pdlg" aria-labelledby="ptit"><h2 id="ptit">Anticipi da riavere</h2><div class="sheet-amt" id="pquanto"></div><div id="plista"></div><p class="muted" style="margin:14px 0 0;font-size:13px">Se te li ridanno con un bonifico, apri quel movimento, scegli "Rimborso di un anticipo" e poi il nome.</p>
   <div class="row"><button class="g" id="ptutti">Vedi i movimenti</button><button class="g" id="pchiudi">Chiudi</button></div></dialog>
+<dialog id="wdlg" aria-labelledby="wtit"><form method="dialog"><h2 id="wtit">Cancellare tutti i dati?</h2>
+  <p>Spariscono i movimenti, le buste paga e gli acquisti ETF, <b>anche dagli altri dispositivi</b>. Restano le impostazioni e il valore dei tuoi investimenti.</p>
+  <div class="azioni"><button type="button" class="g" id="wbk">Scarica prima un backup</button></div>
+  <label for="wval">Per confermare scrivi CANCELLA</label><input id="wval" autocomplete="off" autocapitalize="characters" spellcheck="false">
+  <div class="row"><button class="g" value="cancel" formnovalidate>Annulla</button><button class="b" value="ok" id="wok" disabled style="background:var(--bad);color:var(--card)">Cancella tutto</button></div></form></dialog>
 <dialog id="adlg"><form method="dialog"><h2 id="atit"></h2><label for="aval" id="alab"></label><input id="aval" inputmode="decimal" placeholder="0,00"><div class="row"><button class="g neg" value="del" formnovalidate id="adel">Elimina</button><button class="g" value="cancel" formnovalidate>Annulla</button><button class="b" value="ok">Salva</button></div></form></dialog>
 <dialog id="dlg"><form method="dialog" id="cashf">
   <h2 style="margin:0 0 10px;font-size:22px">Contanti</h2>
@@ -949,18 +954,23 @@ const perCat=a=>{const k={};a.forEach(m=>{const c=cls(m).categoria||'Senza categ
 let SCADE={},scadeAt=0;try{SCADE=JSON.parse(localStorage.getItem('spese_scade')||'{}');}catch(e){}
 async function ghScade(){if(Date.now()-scadeAt<10*60e3)return false;try{const r=await fetch(ghUrl('/contents/eb-sessioni.json'),{headers:ghH('application/vnd.github.raw+json'),cache:'no-store'});if(!r.ok)return false;scadeAt=Date.now();
   const j=await r.json(),n={};Object.entries(j).forEach(([k,v])=>{if(v&&v.valid_until)n[k]=String(v.valid_until).slice(0,10);});const t=JSON.stringify(n);if(t===JSON.stringify(SCADE))return false;SCADE=n;localStorage.setItem('spese_scade',t);return true;}catch(e){return false;}}
-function avvisi(){const oggi=new Date(),ld=lastData(),A=[],banca=Object.keys(S.saldiBanca||{}).length>0,ym=ymOggi(),carica='<label class="b" for="file">Carica</label>';
+const mancaBusta=k=>!S.buste.some(b=>b.anno===+k.slice(0,4)&&b.mese===+k.slice(5));
+function avvisi(){const oggi=new Date(),ld=lastData(),A=[],banca=Object.keys(S.saldiBanca||{}).length>0,ym=ymOggi();
   const a=(t,s,x='')=>A.push(`<div class="avv"><div><b>${t}</b><span>${s}</span></div>${x}</div>`);
   if(!GH)a('Dati solo su questo dispositivo','Attiva la sincronizzazione nelle impostazioni.','<button class="b" data-vai="imp">Apri</button>');
-  if(!ld&&!banca)a('Non ci sono ancora movimenti','Collega la banca o carica una busta paga.',carica);
+  if(!ld&&!banca)a('Non ci sono ancora movimenti','Collega la banca o carica una busta paga.','<label class="b" for="file">Carica</label>');
   else if(ld){const gg=Math.round((oggi-new Date(ld))/864e5);if(gg>(banca?10:35))a('Nessun movimento da '+gg+' giorni',banca?'Controlla il collegamento con la banca.':"Carica l'estratto Revolut più recente.");}
   {const lim=new Date();lim.setDate(lim.getDate()+14);const sc=Object.entries(SCADE).filter(x=>x[1]<=iso(lim)).sort((x,y)=>x[1]<y[1]?-1:1);
     const NB={isybank:'isybank',revolut:'Revolut'},per={};if(GH)sc.forEach(([k,d])=>{const f=d<iso(oggi)?'scaduto':d;(per[f]=per[f]||[]).push(NB[k]||k);});
     Object.entries(per).sort((x,y)=>x[0]==='scaduto'?-1:y[0]==='scaduto'?1:x[0]<y[0]?-1:1).forEach(([d,b])=>{const gg=d==='scaduto'?-1:Math.round((Date.parse(d)-Date.parse(iso(oggi)))/864e5),n=+d.slice(8);
       a(`Il collegamento con ${esc(b.join(' e '))} ${gg<0?'è scaduto':'scade '+(gg===0?'oggi':gg===1?'domani':(n===8||n===11?"l'":'il ')+n+' '+meseNome(d.slice(0,7)))}`,`${gg<0?'I movimenti non arrivano più. ':''}Apri GitHub, premi "Run workflow" e scegli la banca: ti arriva un'email con il link per autorizzare.${b.length>1?' Ripeti per ogni banca.':''}`,`<a class="b" target="_blank" rel="noopener" href="https://github.com/${encodeURIComponent(GH.u)}/${encodeURIComponent(GH.r)}/actions/workflows/banca-collega.yml">Rinnova</a>`);});}
-  const pv=ymPiu(ym,-1),manca=k=>!S.buste.some(b=>b.anno===+k.slice(0,4)&&b.mese===+k.slice(5));
-  if(ld&&S.buste.length&&manca(pv)&&pv+'-31'>=INIZIO())a('Manca la busta paga di '+meseNome(pv),"È l'unico file da caricare",carica);
-  else if(ld&&oggi.getDate()>=27&&manca(ym))a('Manca la busta paga di '+meseNome(ym),"È l'unico file da caricare",carica);
+  // la busta paga: compare dal 25 del mese e resta finché non la carichi
+  const pv=ymPiu(ym,-1),busta=k=>a('Carica la busta paga di '+meseNome(k),"È l'unico file da caricare."+(innerWidth>820?' Puoi anche trascinarla qui.':''),'<label class="b" for="file">Scegli il PDF</label>');
+  if(ld&&S.buste.length&&mancaBusta(pv)&&pv+'-31'>=INIZIO())busta(pv);
+  else if(ld&&oggi.getDate()>=25&&mancaBusta(ym))busta(ym);
+  avvisiAbbonamenti().slice(0,3).forEach(({m,prima,nuovo,annuale,ripete})=>{const n=esc(nome(m.desc)),v=esc(fmt(-m.importo)),g=+m.data.slice(8),quando=`${g===8||g===11?"l'":'il '}${g} ${meseNome(m.data.slice(0,7))}`;
+    a(nuovo?`Abbonamento nuovo: ${n}, ${v}`:`${n} è aumentato: ${v}`,nuovo?(ripete?'Lo paghi da due mesi, prima non c\'era.':`Pagato ${quando}, prima non c'era.`):`Prima pagavi ${esc(fmt(prima))}: sono ${esc(fmt((-m.importo-prima)*(annuale?1:12)))} in più all'anno.`,`<div class="scelte"><button class="g" data-abb="${esc(m.id)}">Ho visto</button><button class="g" data-apm="${esc(m.id)}">Apri</button></div>`);});
+  {const y=oggi.getFullYear()-1;if(oggi.getMonth()===0&&intero(y+'-01')&&!mancaBusta(y+'-12')&&+S.cfg.reportFatto!==y)a(`Il report del ${y} è pronto`,'Entrate, spese per categoria e soldi messi da parte.',`<button class="b" data-report="${y}">Scarica</button>`);}
   const ct=contantiInTasca();if(ct<-0.5)a(`Hai versato ${esc(fmt(-ct))} in contanti`,`Non risulta da dove arrivano. Li avevi già prima del ${INIZIO().split('-').reverse().join('/')} o te li hanno dati?`,`<button class="g" data-ctgia="${(-ct).toFixed(2)}">Li avevo già</button><button class="g" data-ctfix="${(-ct).toFixed(2)}">Me li hanno dati</button>`);
   const Y=[...new Set(S.mov.map(m=>+m.data.slice(0,4)).concat(S.buste.map(b=>b.anno)))].flatMap(y=>compute(y).M),tr=sum(Y.map(m=>m.tr))-sum(Y.map(m=>m.rimbT));
   if(tr>100)a(`Trasferte da rimborsare: ${esc(fmt(tr))}`,'Di solito arrivano in busta dopo 1 o 2 mesi.');
@@ -1012,6 +1022,8 @@ document.addEventListener('click',e=>{const t=e.target,x=t.closest('.tx');if(x&&
   const fc=t.closest('[data-fc]');if(fc){const q=corto(fc.dataset.fc);FM.q=FM.q===q?'':q;el('fq').value=FM.q;renderMov();}
   if(t.closest('[data-vedian]'))apriPersone();
   const bo=t.closest('[data-bon]');if(bo){if(bo.dataset.chi)confermaBonifico(bo.dataset.bon,bo.dataset.chi,bo.dataset.ab?bo.dataset.ab==='1':null);else{const m=S.mov.find(x=>x.id===bo.dataset.bon);if(m){m.nonRimborso=true;save();render();msg('Va bene, resta tra le altre entrate.');}}return;}
+  const ab=t.closest('[data-abb]');if(ab){const m=S.mov.find(x=>x.id===ab.dataset.abb);if(m){m.abbVisto=true;save();render();}return;}
+  const rp=t.closest('[data-report]');if(rp)return scaricaReport(+rp.dataset.report);
   const am=t.closest('[data-apm]');if(am)apriMov(am.dataset.apm);
   const v=t.closest('[data-vai]');if(v)go(v.dataset.vai);
   const b=t.closest('[data-ctfix]');if(b)openCash('ricevuto',+b.dataset.ctfix);
@@ -1100,8 +1112,44 @@ function renderAnalisi(){const [lo,hi]=limiti(),anno=FA.modo==='anno';
   if(anno&&(M.tr||M.rimbT||M.an||M.rimbA))L+=`<div class="card"><div class="testa"><h2>Trasferte e anticipi</h2></div>${R1('Trasferte pagate',fmt(M.tr))+R1('Rimborsate in busta',fmt(M.rimbT))+R1('Anticipi pagati',fmt(M.an))+R1('Anticipi rimborsati',fmt(M.rimbA))}</div>`;
   const ric=ricorrenti();L+=`<div class="card"><div class="testa"><h2>Abbonamenti e ricorrenti</h2></div>`+(ric.length?ric.map(r=>`<div class="r"><span>${esc(nome(r.nome))}<br><small class="muted">${fmt0(r.media*12)} l'anno</small></span><span>${fmt(r.media)}</span></div>`).join('')+`<div class="r forte"><span>Totale al mese</span><span>${fmt(sum(ric.map(r=>r.media)))}</span></div>`:'<p class="muted">Compaiono da soli quando un pagamento simile si ripete in due mesi diversi.</p>')+'</div>';
   el('alato').innerHTML=L;}
+// ---- report dell'anno in PDF, scritto qui senza librerie: i dati non escono dal dispositivo
+const LARGH=[278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,...Array(10).fill(556),278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584];
+const largo=(t,c)=>[...t.normalize('NFD').replace(/[\u0300-\u036f]/g,'')].reduce((s,x)=>s+(LARGH[x.charCodeAt(0)-32]||556),0)*c/1000;
+function creaPdf(){const W=595,H=842,P=[];let o;const n=v=>+v.toFixed(2),W1={'€':128,'…':133,'’':146,'“':147,'”':148,'–':150,'—':151,'−':45,'\u202f':32};
+  const cod=t=>[...t.normalize('NFC')].map(x=>{const k=W1[x]||x.charCodeAt(0);return k>255||k<32?'?':x==='('||x===')'||x==='\\'?'\\'+x:String.fromCharCode(k);}).join('');
+  const col=c=>[1,3,5].map(i=>n(parseInt(c.slice(i,i+2),16)/255)).join(' ');
+  return {W,H,pagina(){o=[];P.push(o);},
+    testo(t,x,y,c=10,{b=false,k='#16191a',dx=false,max=0}={}){t=String(t);if(max)while(t.length>2&&largo(t,c)>max)t=t.replace(/.…?$/,'…');o.push(`BT /F${b?2:1} ${c} Tf ${col(k)} rg ${n(dx?x-largo(t,c):x)} ${n(H-y)} Td (${cod(t)}) Tj ET`);},
+    riquadro(x,y,w,h,k){if(w>0&&h>0)o.push(`${col(k)} rg ${n(x)} ${n(H-y-h)} ${n(w)} ${n(h)} re f`);},
+    fine(tit){const ob=['<</Type/Catalog/Pages 2 0 R>>',`<</Type/Pages/Count ${P.length}/Kids[${P.map((_,i)=>`${6+i*2} 0 R`).join(' ')}]>>`,'<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>','<</Type/Font/Subtype/Type1/BaseFont/Helvetica-Bold/Encoding/WinAnsiEncoding>>',`<</Title(${cod(tit)})>>`];
+      P.forEach((p,i)=>{const t=p.join('\n');ob.push(`<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${W} ${H}]/Resources<</Font<</F1 3 0 R/F2 4 0 R>>>>/Contents ${7+i*2} 0 R>>`,`<</Length ${t.length}>>stream\n${t}\nendstream`);});
+      let f='%PDF-1.4\n';const pos=ob.map((x,i)=>{const q=f.length;f+=`${i+1} 0 obj\n${x}\nendobj\n`;return q;}),x=f.length;
+      f+=`xref\n0 ${ob.length+1}\n0000000000 65535 f \n${pos.map(q=>String(q).padStart(10,'0')+' 00000 n \n').join('')}trailer\n<</Size ${ob.length+1}/Root 1 0 R/Info 5 0 R>>\nstartxref\n${x}\n%%EOF`;
+      return new Blob([Uint8Array.from(f,c=>c.charCodeAt(0))],{type:'application/pdf'});}};}
+function reportAnno(y){const R=compute(y),M=R.M,tot={};Object.keys(M[0]).forEach(k=>tot[k]=sum(M.map(m=>m[k])));const D=creaPdf(),oggi=iso(new Date()),L=48,X=D.W-48,gr='#5d6566',ve='#0b7a59';
+  const pieno=intero(y+'-01'),chiuso=y<+oggi.slice(0,4),ultimo=chiuso?12:+oggi.slice(5,7),dl=d=>new Date(d+'T12:00').toLocaleDateString('it-IT',{day:'numeric',month:'long',year:'numeric'}),da=pieno?y+'-01-01':INIZIO(),primo=+da.slice(5,7);
+  const entr=tot.stip+tot.extra,giro=tot.rimbT+tot.rimbA-tot.tr-tot.an,buste=S.buste.filter(b=>b.anno===y).length,mancanti=[];for(let j=primo;j<=ultimo;j++){const k=y+'-'+p2(j);if(mancaBusta(k)&&(k<oggi.slice(0,7)||chiuso))mancanti.push(MESI[j-1].toLowerCase());}
+  let Y;const nuova=()=>{D.pagina();Y=56;},spazio=h=>{if(Y+h>D.H-56)nuova();},tit=t=>{spazio(70);Y+=30;D.testo(t,L,Y,14,{b:true});Y+=10;},riga=(l,v,{b,k}={})=>{spazio(22);D.riquadro(L,Y,X-L,.6,'#e0e4de');Y+=15;D.testo(l,L,Y,10.5,{b,k:b?'#16191a':gr});D.testo(v,X,Y,10.5,{b:true,dx:true,k:k||'#16191a'});Y+=7;},nota=t=>{let r='';const out=x=>{spazio(14);Y+=13;D.testo(x,L,Y,9,{k:gr});};for(const w of t.split(' ')){if(largo(r+' '+w,9)>X-L){out(r);r=w;}else r=r?r+' '+w:w;}if(r)out(r);};
+  nuova();D.testo('Le mie spese',L,Y,10.5,{b:true,k:ve});Y+=34;D.testo('Report '+y,L,Y,30,{b:true});Y+=20;D.testo(`Spese dal ${dl(da)} al ${dl(chiuso?y+'-12-31':oggi)}`,L,Y,11,{k:gr});Y+=22;
+  {const Q=[['Entrate',entr],['Spese personali',tot.pers],...(pieno?[['Messi da parte',tot.risp]]:[]),...(pieno||tot.inv?[['Investiti in ETF',tot.inv]]:[])],w=(X-L-12*(Q.length-1))/Q.length;Q.forEach(([l,v],i)=>{const x=L+i*(w+12);D.riquadro(x,Y,w,58,l==='Messi da parte'?'#dcf3ea':'#eef0ec');D.testo(l,x+10,Y+20,9.5,{k:gr});D.testo(fmt(v),x+10,Y+42,w>140?16:13,{b:true});});Y+=62;}
+  if(!pieno)nota(`Le spese sono registrate solo dal ${dl(INIZIO())}${buste?', mentre le buste paga possono essere di mesi precedenti':''}: per questo qui non c'è quanto hai messo da parte. Ci sarà dal primo anno registrato per intero.`);
+  if(mancanti.length)nota(`Busta paga non caricata: ${mancanti.join(', ')}. ${pieno?'Le entrate e i soldi messi da parte sono più bassi del vero.':''}`.trim());
+  if(pieno){tit('Da dove viene il risultato');riga('Stipendio',fmt(tot.stip));if(Math.abs(tot.extra)>.005)riga('Altre entrate',fmt(tot.extra));riga('Spese personali',fmt(-tot.pers));if(Math.abs(giro)>.005)riga(giro<0?'Trasferte e anticipi non ancora rimborsati':'Rimborsi di trasferte e anticipi oltre a quanto pagato',fmt(giro));riga('Messi da parte',fmt(tot.risp),{b:true,k:tot.risp<0?'#b93227':'#08704f'});}
+  const C=Object.entries(R.cat).filter(([k])=>k!==TR&&k!==AN).map(([k,a])=>[k,sum(a)]).filter(c=>Math.abs(c[1])>.005).sort((a,b)=>b[1]-a[1]),mx=Math.max(1,...C.map(c=>c[1])),nm=M.filter(m=>m.pers>.005).length||1;
+  tit('Spese per categoria');if(!C.length)nota('Nessuna spesa registrata.');else{D.testo('Totale',X-(nm>1?70:0),Y+4,8.5,{k:gr,dx:true});if(nm>1)D.testo('Al mese',X,Y+4,8.5,{k:gr,dx:true});Y+=8;}
+  C.forEach(([k,v])=>{spazio(22);Y+=15;D.testo(corto(k),L,Y,10.5,{max:145});const x0=L+155,wm=X-x0-(nm>1?150:85)-30;D.riquadro(x0,Y-7,wm,7,'#eef0ec');D.riquadro(x0,Y-7,Math.max(0,v)/mx*wm,7,'#e5533f');D.testo(tot.pers>0?Math.max(0,Math.round(v/tot.pers*100))+'%':'',x0+wm+30,Y,9,{k:gr,dx:true});D.testo(fmt(v),X-(nm>1?70:0),Y,10.5,{b:true,dx:true});if(nm>1)D.testo(fmt(v/nm),X,Y,9.5,{k:gr,dx:true});Y+=6;});
+  const T=[['Stipendio','stip'],['Altre entrate','extra'],['Spese personali','pers'],...(pieno?[['Messi da parte','risp']]:[]),...(pieno||tot.inv?[['Investiti','inv']]:[])],xs=T.map((_,i)=>X-(T.length-1-i)*84),mesi=M.map((m,j)=>[m,j]).filter(([m,j])=>T.some(t=>Math.abs(m[t[1]])>.005));
+  if(mesi.length){spazio(70+mesi.length*18);tit('Mese per mese');Y+=8;T.forEach((t,i)=>D.testo(t[0],xs[i],Y,8.5,{k:gr,dx:true}));Y+=6;mesi.forEach(([m,j])=>{D.riquadro(L,Y,X-L,.6,'#e0e4de');Y+=13;D.testo(MESI[j],L,Y,10);T.forEach((t,i)=>D.testo(Math.abs(m[t[1]])>.005?fmt(m[t[1]]):'',xs[i],Y,9.5,{dx:true}));Y+=5;});
+    D.riquadro(L,Y,X-L,1,'#9aa19b');Y+=14;D.testo('Totale',L,Y,10,{b:true});T.forEach((t,i)=>D.testo(fmt(tot[t[1]]),xs[i],Y,9.5,{b:true,dx:true}));Y+=6;}
+  if(tot.tr||tot.rimbT||tot.an||tot.rimbA){spazio(130);tit('Trasferte e anticipi');nota('Soldi che ti restituiscono: non contano nelle spese personali.');Y+=8;riga('Trasferte pagate',fmt(tot.tr));if(pieno)riga('Trasferte rimborsate in busta',fmt(tot.rimbT));riga('Anticipi pagati per altri',fmt(tot.an));riga('Anticipi che ti hanno ridato',fmt(tot.rimbA));}
+  {const Pm=patrimonioMese(),f=Pm.filter(p=>p.ym<=y+'-12').pop();if(f&&f.ym.slice(0,4)===String(y)){const AL=altriInv(),pr=Pm.find(p=>p.ym===(y-1)+'-12'),v=p=>p.conti+p.inv;spazio(130);tit(chiuso?`Patrimonio a fine ${y}`:'Patrimonio di oggi');riga('Conti e contanti',fmt(f.conti));if(f.etf)riga('ETF',fmt(f.etf));AL.forEach((a,i)=>riga((a.nome||'Altro')+(chiuso?' (ultimo valore scritto)':''),fmt(f.alt[i]||0)));riga('Totale',fmt(v(f)),{b:true});if(pr&&chiuso)riga(`Rispetto a fine ${y-1}`,(v(f)>=v(pr)?'+':'')+fmt(v(f)-v(pr)));}}
+  return D.fine('Report '+y);}
+async function scaricaReport(y){const f=new File([reportAnno(y)],`Report spese ${y}.pdf`,{type:'application/pdf'}),fatto=()=>{if(y<new Date().getFullYear()&&+S.cfg.reportFatto!==y){S.cfg.reportFatto=y;save();render();}};
+  // su telefono e tablet il foglio di condivisione permette di salvarlo in File o mandarlo
+  if(matchMedia('(pointer:coarse)').matches&&navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return fatto();}catch(e){if(e.name==='AbortError')return;}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);fatto();msg(`Report ${y} scaricato.`);}
 function annoGrafico(R,y){const M=R.M,box=el('aanno'),now=ymOggi();if(FA.sel==null||FA.sy!==y){FA.sy=y;FA.sel=y===+now.slice(0,4)?+now.slice(5)-1:11;}const m=M[FA.sel];
-  box.innerHTML=`<div class="testa"><h2>Mese per mese</h2></div><div class="leg"><span><i style="background:var(--inc)"></i>Stipendio</span><span><i style="background:var(--exp)"></i>Spese personali</span></div><div class="graf" id="agw"><svg id="chart" role="img" aria-label="Stipendio e spese personali per mese"></svg></div>
+  box.innerHTML=`<div class="testa" style="align-items:center"><h2>Mese per mese</h2><button class="g" data-report="${y}">Scarica il report ${y}</button></div><div class="leg"><span><i style="background:var(--inc)"></i>Stipendio</span><span><i style="background:var(--exp)"></i>Spese personali</span></div><div class="graf" id="agw"><svg id="chart" role="img" aria-label="Stipendio e spese personali per mese"></svg></div>
    <div class="lett"><b>${MESI[FA.sel]}</b><span class="muted">stipendio ${S.buste.some(b=>b.anno===y&&b.mese===FA.sel+1)?fmt(m.stip):'da caricare'}, spese ${fmt(m.pers)}</span><span class="sp"></span><button class="link" data-apri="${y}-${p2(FA.sel+1)}">Apri il mese</button></div>
    <details><summary>Tutti i mesi in tabella</summary><div class="scorri"><table><tr><th>Mese</th><th>Stipendio</th><th>Altre entrate</th><th>Rimborsi</th><th>Spese personali</th><th>Trasferte e anticipi</th><th>Risparmio</th><th>Investito</th></tr>${M.map((q,j)=>`<tr><td>${MESI[j]}</td>${[q.stip,q.extra,q.rimbT+q.rimbA,q.pers,q.tr+q.an,q.risp,q.inv].map(v=>`<td>${v?fmt(v):''}</td>`).join('')}</tr>`).join('')}</table></div></details>`;
   const s=el('chart'),W=s.clientWidth||340,H=W>800?310:W>600?250:200,A=assi(W,H,Math.max(100,...M.map(q=>Math.max(q.stip,q.pers)))),pw=(W-A.pl)/12,bw=Math.min(20,(pw-4)/2-1);
@@ -1131,7 +1179,7 @@ function renderPat(){const I=invStats(),C=contiOggi(),conti=sum(C.map(c=>c[1])),
   const bm={};I.inv.forEach(m=>{const k=m.data.slice(0,7);bm[k]=(bm[k]||0)-m.importo;});const dt=s=>s.split('-').reverse().join('/');
   el('petf').innerHTML=`<div class="testa"><h2>Investimenti</h2><span class="tot">${fmt(etf+altriTot())}</span></div>${R1('ETF Trade Republic',fmt(etf))+R1('Versato',fmt(I.versato))+(gain!=null?`<div class="r forte"><span>Guadagno</span><span class="${gain<0?'neg':'pos'}">${gain>=0?'+':''}${fmt(gain)}${I.versato?` (${(gain/I.versato*100).toLocaleString('it-IT',{maximumFractionDigits:1})}%)`:''}</span></div>`:'')}`+
     `<details><summary>Quote e acquisti</summary>${R1('Quote possedute',I.quote?I.quote.toLocaleString('it-IT',{maximumFractionDigits:6}):'nessuna')+(I.live?R1('Prezzo di mercato, '+dt(I.live.data)+(I.live.ora?' '+esc(I.live.ora):''),fmt(I.live.prezzo)):I.last?R1('Prezzo dell\'ultimo acquisto, '+dt(I.last.data),fmt(I.last.prezzo)):'')}${I.E.slice().reverse().map(e=>R1(`${dt(e.data)}, ${e.quote.toLocaleString('it-IT',{maximumFractionDigits:6})} quote a ${fmt(e.prezzo)}`,fmt(e.importo))).join('')}${Object.keys(bm).length?`<h3 class="et" style="margin:14px 0 6px">Versamenti per mese</h3>`+Object.keys(bm).sort().reverse().map(k=>R1(Cap(meseNome(k))+' '+k.slice(0,4),fmt(bm[k]))).join(''):''}</details>`+
-    (S.cfg.altriInv||[]).map((a,j)=>`<button class="r" data-alt="${j}"><span>${esc(a.nome||'Altro')} <small class="muted">${a.data?'aggiornato il '+dt(a.data):'da aggiornare'}</small></span><span>${a.valore!=null&&a.valore!==''?fmt(+a.valore):'Scrivi il valore'}</span></button>`).join('')+'<button class="link" id="addaltro">+ Aggiungi investimento</button>';}
+    (S.cfg.altriInv||[]).map((a,j)=>`<button class="r" data-alt="${j}"><span>${esc(a.nome||'Altro')} <small class="muted">${a.data?'aggiornato il '+dt(a.data):'da aggiornare'}</small></span><span>${a.valore!=null&&a.valore!==''?fmt(+a.valore):'Scrivi il valore'}</span></button>`).join('')+'<button class="link" id="addaltro">+ Aggiungi investimento</button> <label class="link" for="file" style="display:inline-flex;align-items:center;cursor:pointer">Carica un acquisto ETF (PDF)</label>';}
 el('v-pat').addEventListener('click',e=>{const p=e.target.closest('[data-p]'),a=e.target.closest('[data-alt]');
   if(p){pSel=+p.dataset.p;renderPat();}
   if(e.target.id==='addaltro'){const nome=(S.cfg.altriInv||[]).length?'Altro investimento':'Moneyfarm';chiedi('Nuovo investimento','Come si chiama',nome,nm=>{if(!nm.trim())return;S.cfg.altriInv=S.cfg.altriInv||[];S.cfg.altriInv.push({id:'alt|'+Date.now(),nome:nm.trim(),valore:null,data:null});save();renderPat();},null,true);}
@@ -1158,14 +1206,30 @@ function ricorrenti(){
   const ld=lastData();if(!ld)return[];const d0=new Date(ld);d0.setMonth(d0.getMonth()-4);const from=d0.toISOString().slice(0,10);
   const g={};S.mov.filter(m=>m.data>=from&&m.importo<0&&!m.abbuono&&cls(m).tipo==='Spesa').forEach(m=>{const k=normKey(m.desc);(g[k]=g[k]||[]).push(m);});
   const out=[];for(const [k,arr] of Object.entries(g)){const mesi=new Set(arr.map(m=>m.data.slice(0,7)));if(mesi.size<2)continue;if(arr.length>mesi.size*1.5)continue;
-    const v=arr.map(m=>-m.importo),avg=sum(v)/v.length;if(v.some(x=>Math.abs(x-avg)>avg*0.25+0.5))continue;
-    const abbCard=arr.some(m=>scopo(m)==='Abbonamenti');
-    const cc=cls(arr[0]).categoria;
+    const v=arr.map(m=>-m.importo),avg=sum(v)/v.length;const abbCard=arr.some(m=>scopo(m)==='Abbonamenti');
+    const cc=cls(arr[0]).categoria,fisso=/^(Abbonamenti|Telefono)/.test(cc)&&arr.length===mesi.size;
+    if(!fisso&&v.some(x=>Math.abs(x-avg)>avg*0.25+0.5))continue;
     if(!abbCard&&(cc===TR||cc===AN||/Ristoranti|Spesa alimentare|Treni|Auto|Shopping|Abbigliamento|Salute|Cura/.test(cc)))continue;
     if(!abbCard&&!/Abbonamenti|Telefono|Bollette|rate/.test(cc)&&mesi.size<3)continue;
-    out.push({nome:arr[arr.length-1].desc,media:avg,ultimo:arr.map(m=>m.data).sort().pop()});}
+    out.push({nome:arr[arr.length-1].desc,media:fisso?v[v.length-1]:avg,ultimo:arr.map(m=>m.data).sort().pop()});}
   return out.sort((a,b)=>b.media-a.media);
 }
+// ---- abbonamenti: segnala chi aumenta e chi compare per la prima volta. Si confronta ogni addebito con quello di un mese (o di un anno) prima.
+function avvisiAbbonamenti(){const oggi=Date.parse(iso(new Date())),gg=(a,b)=>Math.round((Date.parse(a)-Date.parse(b))/864e5),out=[],G=new Map(),R=resi();
+  for(const m of S.mov){if(m.importo>=0||m.abbuono||m.sospeso||m.manuale||R.su.has(m.id)||!/^(Abbonamenti|Telefono)/.test(cls(m).tipo==='Spesa'?cls(m).categoria:''))continue;const k=chiave(nome(m.desc));if(!G.has(k))G.set(k,[]);G.get(k).push(m);}
+  const uguale=(a,b)=>Math.abs(a.importo-b.importo)<0.005,mese=d=>d>=25&&d<=36,anno=d=>d>=355&&d<=376;
+  for(const A of G.values())for(const m of A){if(m.abbVisto||(oggi-Date.parse(m.data))/864e5>45)continue;
+    const prima=A.filter(p=>p!==m&&p.data<m.data);
+    if(!prima.length){ // mai visto prima; il primo mese registrato non fa testo
+      if(gg(m.data,INIZIO())>36&&!A.some(p=>p!==m&&p.data===m.data&&p.abbVisto))out.push({m,nuovo:true});continue;}
+    if(prima.some(p=>uguale(p,m)&&(mese(gg(m.data,p.data))||anno(gg(m.data,p.data)))))
+      {const B=prima.filter(p=>uguale(p,m));if(B.length===1&&prima.length>1&&!B[0].abbVisto&&mese(gg(m.data,B[0].data))&&gg(B[0].data,INIZIO())>36&&prima.some(p=>p.data<B[0].data)&&!prima.some(p=>!uguale(p,m)&&(mese(gg(B[0].data,p.data))||anno(gg(B[0].data,p.data)))&&!A.some(q=>q!==B[0]&&uguale(q,p)&&mese(gg(q.data,p.data)))))out.push({m,nuovo:true,ripete:true});continue;} // stesso negozio, seconda voce che si ripete
+    for(const [f,annuale] of [[mese,false],[anno,true]]){
+      // solo un addebito di allora che non ha già il suo seguito con lo stesso prezzo
+      const P=prima.filter(p=>f(gg(m.data,p.data))&&!A.some(q=>q!==m&&uguale(q,p)&&f(gg(q.data,p.data)))),solo=A.filter(q=>Math.abs(gg(q.data,m.data))<15).length===1&&P.length===1;
+      const p=P.filter(p=>solo||-m.importo<=-p.importo*1.6).sort((x,y)=>Math.abs(x.importo-m.importo)-Math.abs(y.importo-m.importo))[0];
+      if(p){const d=p.importo-m.importo;if(d>=0.3&&d>=-p.importo*.05)out.push({m,prima:-p.importo,annuale});break;}}}
+  return out.sort((x,y)=>x.m.data<y.m.data?1:-1);} // il cambio del dollaro sposta i prezzi di pochi centesimi: sotto il 5% non è un aumento
 function catOptions(sel){return ['',...S.cfg.cats.map(c=>c[0])].map(c=>`<option ${c===sel?'selected':''} value="${esc(c)}">${esc(c||'—')}</option>`).join('');}
 let cMode='spesa';
 function setCMode(m){cMode=m;document.querySelectorAll('#cmode button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===m?'true':'false'));document.getElementById('cspesa').style.display=m==='spesa'?'':'none';document.getElementById('cric').style.display=m==='spesa'?'none':'';cNomi();}
@@ -1177,7 +1241,7 @@ function cNomi(e){if(e&&e.target&&/^(crimb|cchi)$/.test(e.target.id)&&e.type==='
   const ec=no||cMode==='spesa'||!n?0:eccesso(n,eur(el('crimb').value));el('cdeve').textContent=v>0.005?`Deve ancora ridarti ${fmt(v)}.`+(ec>0.005&&eur(el('crimb').value)?` I ${fmt(ec)} in più contano come regalo.`:''):'';{const v=eur(el('crimb').value),mc=cMode==='spesa'||no||!n?0:mancano(nomeGiusto(n),v);el('cmanca').classList.toggle('hide',!(mc>0.005));el('cmancat').textContent=`Mancano ${fmt(mc)} per arrivare a ${fmt(mc+v)}.`;el('cabb').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',!!b.dataset.a===cAbb));}
   document.querySelectorAll('.nomi').forEach(d=>d.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',chiave(b.textContent)===chiave(el(d.dataset.per).value))));}
 // Invio in un campo vale Salva: da solo il browser premerebbe il primo pulsante (Annulla o Elimina)
-document.querySelectorAll('dialog form').forEach(f=>f.addEventListener('keydown',e=>{if(e.key!=='Enter'||e.isComposing||!/^(INPUT|SELECT)$/.test(e.target.tagName))return;e.preventDefault();if(!e.repeat&&f.closest('dialog').open)f.requestSubmit(f.querySelector('button[value=ok]'));}));
+document.querySelectorAll('dialog form').forEach(f=>f.addEventListener('keydown',e=>{if(e.key!=='Enter'||e.isComposing||!/^(INPUT|SELECT)$/.test(e.target.tagName))return;e.preventDefault();if(!e.repeat&&f.closest('dialog').open)f.querySelector('button[value=ok]').click();}));
 el('cashf').addEventListener('submit',e=>{if(e.submitter?.value==='ok'&&el('cno').textContent){e.preventDefault();el('crimb').focus();}});
 el('dlg').addEventListener('input',cNomi);el('dlg').addEventListener('change',cNomi);
 document.querySelectorAll('.nomi').forEach(d=>d.onclick=e=>{const b=e.target.closest('button');if(b){el(d.dataset.per).value=b.textContent;cAbb=false;cNomi();}});
@@ -1225,20 +1289,12 @@ function svuotaPrima(d){S.eliminati=S.eliminati||[];const del=new Set(S.eliminat
     const last=vE.slice().sort((a,b)=>a.data<b.data?-1:1).pop();if(S.cfg.inv.valore==null||S.cfg.inv.valore===''){S.cfg.inv.valore=Math.round(S.cfg.inv.quotePrima*last.prezzo*100)/100;S.cfg.inv.dataValore=last.data;}}
   S.mov=S.mov.filter(m=>m.data>=d);S.etf=(S.etf||[]).filter(e=>e.data>=d);S.buste=S.buste.filter(b=>!vB.includes(b));S.eliminati=[...del];
   return {m:vM.length,b:vB.length,e:vE.length};}
-document.getElementById('svuota').onclick=()=>{const t=new Date(),d=t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');
-  if(!confirm('Togliere tutti i movimenti, le buste paga e gli acquisti ETF precedenti a oggi? Le impostazioni restano, e le quote ETF restano nel patrimonio. Vale anche sugli altri dispositivi sincronizzati.'))return;
-  const r=svuotaPrima(d);S.cfg.saldi=S.cfg.saldi||{};save();render();msg(`Fatto: tolti ${r.m} movimenti, ${r.b} buste paga e ${r.e} acquisti ETF. `);};
-// ricomincia: toglie tutti i movimenti e gli acquisti ETF, tiene solo la busta paga del mese in corso, i saldi di partenza e le impostazioni
-document.getElementById('reset').onclick=()=>{const t=new Date(),y=t.getFullYear(),mo=t.getMonth()+1;
-  if(!confirm(`Ricominciare da zero? Restano solo la busta paga di ${MESI[mo-1]} ${y}, i saldi di partenza e le impostazioni. Tutto il resto viene tolto, anche sugli altri dispositivi sincronizzati.`))return;
-  S.eliminati=S.eliminati||[];const del=new Set(S.eliminati);
-  S.mov.forEach(m=>del.add(m.id));(S.etf||[]).forEach(e=>del.add(e.id));
-  const vB=S.buste.filter(b=>!(b.anno===y&&b.mese===mo));vB.forEach(b=>del.add('busta|'+b.anno+'-'+b.mese));
-  const n=[S.mov.length,vB.length,(S.etf||[]).length];
-  S.mov=[];S.etf=[];S.buste=S.buste.filter(b=>b.anno===y&&b.mese===mo);S.eliminati=[...del];S.reali={};
-  S.cfg.inv={};save();render();go('mese');
-  msg(`Fatto: tolti ${n[0]} movimenti, ${n[1]} buste paga e ${n[2]} acquisti ETF. Restano la busta di ${MESI[mo-1]} e i saldi di partenza.`);};
-document.getElementById('wipe').onclick=()=>{if(confirm('Cancellare tutti i movimenti e le buste paga? Le impostazioni restano. Fai prima un backup.')){svuotaPrima('9999-12-31');save();render();}};
+// un solo pulsante per cancellare: chiede di scrivere la parola, così non basta un tocco sbagliato
+el('wipe').onclick=()=>{el('wval').value='';el('wok').disabled=true;el('wdlg').returnValue='';el('wdlg').showModal();};
+el('wbk').onclick=()=>el('bk').click();
+el('wval').oninput=()=>{el('wok').disabled=el('wval').value.trim().toUpperCase()!=='CANCELLA';};
+el('wdlg').addEventListener('close',()=>{if(el('wdlg').returnValue!=='ok'||el('wval').value.trim().toUpperCase()!=='CANCELLA')return;
+  const r=svuotaPrima('9999-12-31');save();render();go('mese');msg(`Cancellati ${r.m} movimenti, ${r.b} buste paga e ${r.e} acquisti ETF.`);});
 
 {let lw=window.innerWidth,rt;window.addEventListener('resize',()=>{if(Math.abs(window.innerWidth-lw)<2)return;clearTimeout(rt);rt=setTimeout(()=>{lw=window.innerWidth;disegna();},200);});}
 if(!S.cfg.cats)S.cfg.cats=CATS0;
