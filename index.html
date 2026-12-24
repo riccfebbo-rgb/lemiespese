@@ -236,7 +236,7 @@ main section.entra>*{animation:rise .45s var(--ease) both}main section.entra>:nt
     <p style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><b>Conta i movimenti dal</b> <input type="date" id="inizio" aria-label="Conta i movimenti dal"> <span class="muted">quelli precedenti vengono ignorati</span></p>
     <div class="azioni"><button class="g" id="bk">Scarica backup</button><label class="g">Ripristina backup<input type="file" id="rs" accept=".json" hidden></label><button class="g" id="csv">Esporta movimenti (Excel/CSV)</button><button class="g" id="ics">Promemoria per il calendario</button></div>
     <h3>Cancellare</h3><div class="azioni"><button class="g neg" id="wipe">Cancella tutti i dati…</button></div></details>
-  <p class="muted" style="text-align:center;margin:0">Versione 1.4.1</p>
+  <p class="muted" style="text-align:center;margin:0">Versione 1.4.2</p>
 </section>
 </div>
 </main>
@@ -897,16 +897,20 @@ let _tr={};
 function trasferte(){const k=JSON.stringify([S.buste,S.cfg.trasfPrima]);if(_tr.s!==S||_tr.n!==S.mov.length||_tr.b!==k||_tr.t!==S.modificato)_tr={s:S,n:S.mov.length,b:k,t:S.modificato,r:trasferte0()};return _tr.r;}
 function trasferte0(){const V=[],R=resi();let credito=0;
   for(const m of S.mov){if(m.abbuono||R.di.has(m.id))continue;const c=cls(m);if(c.tipo!=='Spesa'||c.categoria!==TR)continue;const v=peso(m);if(v>0.004)V.push({m,v,resta:v,ym:m.data.slice(0,7)});else credito-=v;}
+  // note spese di prima della data d'inizio: solo cifre da riavere, non sono movimenti e non contano nelle spese. S.cfg.trasfPrima è un totale o un elenco {dal,al,v}
+  const tp=S.cfg.trasfPrima,ieri=new Date(INIZIO()+'T12:00');ieri.setDate(ieri.getDate()-1);
+  const PR=(Array.isArray(tp)?tp:+tp>0?[{al:iso(ieri),v:+tp}]:[]).map((n,i)=>({m:{data:n.al,id:'prec|'+i},v:+n.v,resta:+n.v,ym:INIZIO().slice(0,7),prec:n})).sort((a,b)=>a.m.data<b.m.data?-1:1);
   const copri=(q,fino)=>{for(const t of V){if(q<0.005)break;if(t.m.data>fino||t.resta<0.005)continue;const x=Math.min(q,t.resta);t.resta=Math.round((t.resta-x)*100)/100;q-=x;}return Math.round(q*100)/100;};
   if(credito>0.004)copri(credito,'9999');
-  const B=S.buste.filter(b=>valutaDi(b)>=INIZIO()).sort((a,b)=>ymB(a)<ymB(b)?-1:1),noto=S.cfg.trasfPrima!=null,prima0=+S.cfg.trasfPrima||0;let prima=prima0;
-  const buste=B.map(b=>{const x=Math.min(prima,b.rimborsi);prima=Math.round((prima-x)*100)/100;const q=copri(b.rimborsi-x,valutaDi(b));return {b,vecchie:x,avanzo:q};});
+  V.unshift(...PR);
+  const B=S.buste.filter(b=>valutaDi(b)>=INIZIO()).sort((a,b)=>ymB(a)<ymB(b)?-1:1),noto=tp!=null,resPrec=()=>sum(PR.map(t=>t.resta));
+  const buste=B.map(b=>{const x=resPrec(),q=copri(b.rimborsi,valutaDi(b));return {b,vecchie:Math.round((x-resPrec())*100)/100,avanzo:q};});
   const dopo=ym=>B.filter(b=>ymB(b)>ym).length,buco=ym=>{const u=B.length?ymB(B[B.length-1]):'';for(let k=ymPiu(ym,1);k<u;k=ymPiu(k,1))if(mancaBusta(k))return k;return '';};
   const A=V.filter(t=>t.resta>0.005);fino=B.reduce((a,b)=>b.fino>a?b.fino:a,'');A.forEach(t=>{t.tardi=t.m.data<=fino||dopo(t.ym)>=BUSTE_ATTESA&&!buco(t.ym);});
-  const primoYm=INIZIO().slice(0,7),primaTardi=prima>0.005&&(!!fino||dopo(primoYm)>=BUSTE_ATTESA&&!buco(primoYm)),T=A.filter(t=>t.tardi),att=Math.round((sum(A.map(t=>t.resta))+prima)*100)/100,al=T.length?T[T.length-1].m.data>fino?T[T.length-1].m.data:fino:fino,
+  const primoYm=INIZIO().slice(0,7),T=A.filter(t=>t.tardi),att=Math.round((sum(A.map(t=>t.resta)))*100)/100,al=T.length?T[T.length-1].m.data>fino?T[T.length-1].m.data:fino:fino,
     // il giorno che torna con le cifre: l'ultimo prima della prima spesa scoperta
     U=B[B.length-1],sc=V.find(t=>t.resta>0.005&&(!U||t.m.data<=valutaDi(U))),cop=V.filter(t=>U&&t.m.data<=valutaDi(U)&&(!sc||t.m.data<sc.m.data)).pop();
-  return {V,A,buste,prima,primaTardi,noto,attesa:att,tardi:Math.round((sum(T.map(t=>t.resta))+(primaTardi?prima:0))*100)/100,fino,al,stima:cop?cop.m.data:'',speseAl:Math.round((prima0+sum(V.filter(t=>t.m.data<=al).map(t=>t.v)))*100)/100,buco:V.length?buco(primoYm):''};}
+  return {V,A,buste,noto,attesa:att,tardi:Math.round(sum(T.map(t=>t.resta))*100)/100,fino,al,stima:cop?cop.m.data:'',speseAl:Math.round(sum(V.filter(t=>t.m.data<=al).map(t=>t.v))*100)/100,buco:V.length?buco(primoYm):''};}
 const dataB=d=>{const g=+d.slice(8);return `${g} ${meseNome(d.slice(0,7))}`;};
 const alG=d=>(/^(8|11)$/.test(+d.slice(8))?"all'":'al ')+dataB(d);
 // da quando una persona deve dei soldi: gli anticipi già ridati per intero escono, poi si tolgono i più vecchi
@@ -916,11 +920,12 @@ function daQuando(p){const R=resi(),A=p.mov.filter(m=>m.importo<0&&!m.abbuono).m
 const fa=d=>{const g=Math.round((Date.parse(iso(new Date()))-Date.parse(d))/864e5);return g<1?'da oggi':g===1?'da ieri':g<60?`da ${g} giorni`:`da ${Math.round(g/30.4)} mesi`;};
 const DA=new Set(); // righe aperte: restano aperte quando la pagina si ridisegna
 const riga3=(k,tit,sub,v,dentro,x='')=>`<details class="pers" data-da="${esc(k)}" ${DA.has(k)?'open':''}><summary><span><b>${tit}</b><small class="${x}">${sub}</small></span><b>${v}</b></summary>${dentro}</details>`;
+const inTardi=X=>{const v=sum(X.map(x=>x.tardi?x.resta:0));return v<sum(X.map(x=>x.resta))-0.005?`${fmt(v)} dovevano già arrivare`:'Doveva già arrivare';};
 function renderDare(){const P=perPersona(),pari=P.filter(p=>p.n&&Math.abs(p.resta)<0.005),aperti=P.filter(p=>!pari.includes(p)),an=daRiavere(),t=trasferte(),oggi=ymOggi();
   el('dtot').innerHTML=`<div class="et">Ti devono ancora</div><div class="num m">${grande(an+t.attesa)}</div><div class="conf" style="min-height:0;padding-bottom:12px">Sono soldi fuori dal patrimonio e dal totale dei conti.</div>${R1('Da persone',fmt(an))}${R1("Dall'azienda, in busta paga",fmt(t.attesa))}`;
   // controllo della busta
   const U=t.buste[t.buste.length-1],nb=U&&meseNome(ymB(U.b));let h='<div class="testa"><h2>Controllo delle trasferte</h2></div>';
-  if(!U)h+=`<p class="esito">Parte dalla prossima busta paga</p><p class="muted">Quando la carichi, qui vedi se l'azienda ti ha rimborsato tutto. Le buste di prima del ${dataB(INIZIO())} riguardano spese che l'app non ha.</p>`;
+  if(!U)h+=`<p class="esito">Parte dalla prossima busta paga</p><p class="muted">Quando la carichi, qui vedi se l'azienda ti ha rimborsato tutto.${t.noto?'':` Le buste di prima del ${dataB(INIZIO())} riguardano spese che l'app non ha.`}</p>`;
   else if(t.buco)h+=`<p class="esito">Manca la busta di ${meseNome(t.buco)}</p><p class="muted">Caricala e il controllo riparte.</p><div class="azioni" style="margin:0 0 12px"><label class="b" for="file">Scegli il PDF</label></div>`;
   else if(!t.noto&&t.buste.length<=BUSTE_ATTESA)h+=`<p class="esito">Serve una cifra</p><p class="muted">Quanto ti doveva l'azienda per trasferte di prima del ${dataB(INIZIO())}? L'app non ha quelle spese e questa busta può comprenderle. Se non ti doveva niente, scrivi 0.</p><div class="nuovo"><input id="dprima" inputmode="decimal" placeholder="0,00" aria-label="Quanto ti doveva l'azienda"><button class="b" data-prima>Salva</button></div>`;
   else{const chiede=U.b.rimborsi>0.005,dato=U.b.fino;
@@ -934,9 +939,10 @@ function renderDare(){const P=perPersona(),pari=P.filter(p=>p.n&&Math.abs(p.rest
   el('dpers').innerHTML=`<div class="testa"><h2>Persone</h2>${an>0.005?`<span class="tot">${fmt(an)}</span>`:''}</div>`+aperti.map(p=>{const d=p.n&&p.resta>0?daQuando(p):'';return riga3('p|'+chiave(p.n),p.n?esc(p.n):'Senza nome',!p.n?'Tocca e scegli di chi sono':[d&&fa(d),p.reso>0.005?`ridati ${fmt(p.reso)} su ${fmt(p.dato)}`:''].filter(Boolean).join(', '),fmt(Math.abs(p.resta)),
     p.mov.slice().reverse().map(m=>rigaMov(m,true)).join('')+(p.n&&p.resta>0?`<button class="b az" data-reso="${esc(p.n)}">Mi ha dato i contanti</button>${ultimoReso(p)?` <button class="g az" data-chiudi="${esc(p.n)}">${esc(fmt(p.resta))} a carico mio</button>`:''}`:''));}).join('')+
     (aperti.length?'':'<p class="muted">Nessuno ti deve soldi.</p>')+(pari.length?`<p class="muted" style="margin:0;padding:12px 0;border-top:1px solid var(--line)">In pari: ${pari.map(p=>esc(p.n)).join(', ')}</p>`:'');
-  const M=[...new Set(t.A.map(x=>x.ym))];
-  el('dtra').innerHTML=`<div class="testa"><h2>Trasferte</h2>${t.attesa>0.005?`<span class="tot">${fmt(t.attesa)}</span>`:''}</div>`+(t.prima>0.005?R1(`Di prima del ${dataB(INIZIO())}`,fmt(t.prima)):'')+
-    M.map(k=>{const X=t.A.filter(x=>x.ym===k),tardi=X.some(x=>x.tardi),par=X.find(x=>x.resta<x.v-0.005);return riga3('t|'+k,Cap(meseNome(k))+(k.slice(0,4)!==oggi.slice(0,4)?' '+k.slice(0,4):''),tardi?'Doveva già arrivare':`${X.length===1?'1 spesa':X.length+' spese'} in attesa`,fmt(sum(X.map(x=>x.resta))),X.slice().reverse().map(x=>rigaMov(x.m,true)).join('')+(par?`<p class="muted" style="margin:0 0 10px">${esc(nomeDi(par.m))} è coperta solo in parte: mancano ${fmt(par.resta)}.</p>`:''),tardi?'neg':'');}).join('')+
+  const prec=t.A.filter(x=>x.prec),M=[...new Set(t.A.filter(x=>!x.prec).map(x=>x.ym))];
+  el('dtra').innerHTML=`<div class="testa"><h2>Trasferte</h2>${t.attesa>0.005?`<span class="tot">${fmt(t.attesa)}</span>`:''}</div>`+(prec.length?riga3('t|prec',`Prima del ${dataB(INIZIO())}`,prec.some(x=>x.tardi)?inTardi(prec):prec.length===1?'1 nota spese in attesa':prec.length+' note spese in attesa',fmt(sum(prec.map(x=>x.resta))),
+      prec.slice().reverse().map(x=>R1(`${x.prec.dal?`Dal ${dataB(x.prec.dal)} ${alG(x.m.data)}`:`Fino ${alG(x.m.data)}`}${x.resta<x.v-0.005?`<small class="chi">ne restano ${fmt(x.resta)}</small>`:x.tardi?'<small class="chi">doveva già arrivare</small>':''}`,fmt(x.v))).join('')+'<p class="muted" style="margin:0;padding:10px 0 12px;border-top:1px solid var(--line)">Non contano nelle spese né nel patrimonio.</p>',prec.some(x=>x.tardi)?'neg':''):'')+
+    M.map(k=>{const X=t.A.filter(x=>x.ym===k&&!x.prec),tardi=X.some(x=>x.tardi),par=X.find(x=>x.resta<x.v-0.005);return riga3('t|'+k,Cap(meseNome(k))+(k.slice(0,4)!==oggi.slice(0,4)?' '+k.slice(0,4):''),tardi?inTardi(X):`${X.length===1?'1 spesa':X.length+' spese'} in attesa`,fmt(sum(X.map(x=>x.resta))),X.slice().reverse().map(x=>rigaMov(x.m,true)).join('')+(par?`<p class="muted" style="margin:0 0 10px">${esc(nomeDi(par.m))} è coperta solo in parte: mancano ${fmt(par.resta)}.</p>`:''),tardi?'neg':'');}).join('')+
     (t.attesa>0.005?'<p class="muted" style="margin:0;padding:12px 0;border-top:1px solid var(--line)">La busta dà solo un totale: l\'app lo toglie dalle spese più vecchie. Se una spesa non era di lavoro, toccala e cambia categoria.</p>':'<p class="muted">Nessuna trasferta in attesa.</p>');}
 document.addEventListener('toggle',e=>{const k=e.target.dataset&&e.target.dataset.da;if(k!=null)DA[e.target.open?'add':'delete'](k);},true);
 const R1=(l,v,x='')=>`<div class="r ${x}"><span>${l}</span><span>${v}</span></div>`;
